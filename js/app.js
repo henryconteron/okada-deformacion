@@ -49,8 +49,8 @@
   // Pedernales: geometría publicada, sin ajuste (ver Metodología, sección 6).
   var EJEMPLOS = {
     pedernales: {
-      fallas: [{ nombre: "Pedernales 2016", lon: -80.576, lat: -0.062, ztop: 15, rumbo: 20, buz: 22, L: 100, W: 40.04,
-                 rake: 122, modo: "slip", mw: 7.75, slip: 4.5, apertura: 0 }],
+      fallas: [{ nombre: "Pedernales 2016", lon: -80.5682, lat: -0.0634, ztop: 15, rumbo: 20.5, buz: 23.4, L: 100, W: 37.77,
+                 rake: 122, modo: "slip", mw: 7.75, slip: 4.766, apertura: 0 }],
       comp: "u", gnss: true, mu: 30
     },
     inversa: {
@@ -66,11 +66,14 @@
                  rake: -90, modo: "mw", mw: 6.5, slip: 1, apertura: 0 }], comp: "u", mu: 30
     }
   };
+  // Rumbo de vuelo sobre el ecuador, calculado con la inclinación y la altura de la órbita
+  // (Sentinel-1: 98.18°, 693 km; ALOS-2: 97.9°, 628 km) y la rotación de la Tierra.
+  // Incidencia en el centro del barrido usual y λ = c/f (5.405 GHz y 1257.5 MHz).
   var SATS = {
-    s1a: { rumbo: -12.5, inc: 39, lambda: 5.546 },
-    s1d: { rumbo: -167.5, inc: 39, lambda: 5.546 },
-    a2a: { rumbo: -10.5, inc: 36, lambda: 22.9 },
-    a2d: { rumbo: -169.5, inc: 36, lambda: 22.9 }
+    s1a: { rumbo: -12.0, inc: 37.5, lambda: 5.547 },
+    s1d: { rumbo: -168.0, inc: 37.5, lambda: 5.547 },
+    a2a: { rumbo: -11.7, inc: 36, lambda: 23.84 },
+    a2d: { rumbo: -168.3, inc: 36, lambda: 23.84 }
   };
   function inicial() {
     var e = JSON.parse(JSON.stringify(EJEMPLOS.pedernales));
@@ -295,12 +298,11 @@
   }
   /* Traza GEM: extremos de la traza y, si existen, buzamiento, dirección de buzamiento y espesor. */
   var BRUJULA = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315, NNE: 22.5, ENE: 67.5, ESE: 112.5, SSE: 157.5, SSW: 202.5, WSW: 247.5, WNW: 292.5, NNW: 337.5 };
+  // La base GEM da los valores como "(preferido, mínimo, máximo)": se usa el preferido.
   function numeroGem(v) {
     if (v === undefined || v === null) return NaN;
-    var m = String(v).match(/-?\d+(\.\d+)?/g);
-    if (!m) return NaN;
-    var n = m.map(Number);
-    return n.length > 1 ? (n[0] + n[n.length - 1]) / 2 : n[0];
+    var m = String(v).replace(/^\s*\(/, "").split(",")[0].match(/^\s*-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : NaN;
   }
   function usarGem(ft, latlng) {
     if (modo) { clicMapa({ latlng: latlng }); return; }
@@ -326,7 +328,8 @@
       if (isFinite(z0) && isFinite(z1) && z1 > z0) x.W = +((z1 - z0) / Math.sin(x.buz * Math.PI / 180)).toFixed(1);
       x.nombre = p._nombre;
       mapa.closePopup(); llenar(); recalcular(true);
-      nota("Traza de " + p._nombre + " aplicada" + (dd === null ? ". La base GEM no da la dirección de buzamiento: revisa que buce hacia la derecha del rumbo." : "."));
+      var vertical = String(p.dip_dir || "").toUpperCase() === "VERTICAL" || x.buz >= 89.9;
+      nota("Traza de " + p._nombre + " aplicada" + (dd === null && !vertical ? ". La base GEM no da la dirección de buzamiento: revisa que buce hacia la derecha del rumbo." : "."));
     });
     cont.appendChild(bt);
     L.popup().setLatLng(latlng).setContent(cont).openOn(mapa);
@@ -351,11 +354,13 @@
     var tipo = S.comp === "h" ? "sec" : S.comp === "fase" ? "cic" : "div";
     var vmin = Infinity, vmax = -Infinity;
     for (var k = 0; k < VALORES.length; k++) { if (VALORES[k] < vmin) vmin = VALORES[k]; if (VALORES[k] > vmax) vmax = VALORES[k]; }
+    if (!isFinite(vmin)) { vmin = 0; vmax = 0; }
     if (tipo === "sec") vmin = 0;
     var es = C.escala(tipo, vmin, vmax);
     var cv = document.createElement("canvas"); cv.width = MALLA.nx; cv.height = MALLA.ny;
     var ctx = cv.getContext("2d"), img = ctx.createImageData(MALLA.nx, MALLA.ny);
     for (k = 0; k < VALORES.length; k++) {
+      if (!isFinite(VALORES[k])) { img.data[4 * k + 3] = 0; continue; }   // sobre la traza: sin valor
       var c = es.f(VALORES[k]);
       img.data[4 * k] = c[0]; img.data[4 * k + 1] = c[1]; img.data[4 * k + 2] = c[2]; img.data[4 * k + 3] = 200;
     }
@@ -372,8 +377,11 @@
       h += "<div class='barra-color-etq'><span>" + longitud(es.vmin) + "</span><span>" + (tipo === "div" ? "0" : "") + "</span><span>" + longitud(es.vmax) + "</span></div>";
       if (S.comp === "los") h += "<div class='barra-color-etq'><span>alejamiento</span><span>acercamiento</span></div>";
     }
+    if (ESCALA_GNSS && mapa.hasLayer(capaGNSS)) {
+      h += "<div class='flecha-leyenda'><svg width='" + ESCALA_GNSS.px + "' height='10'><line x1='0' y1='5' x2='" + (ESCALA_GNSS.px - 1) + "' y2='5' stroke='#111' stroke-width='2.2'/></svg><span>GNSS " + longitud(ESCALA_GNSS.m) + " (negra observada, roja modelo)</span></div>";
+    }
     if (S.flechas && ESCALA_FLECHA) {
-      h += "<div class='flecha-leyenda'><svg width='" + ESCALA_FLECHA.px + "' height='10'><line x1='0' y1='5' x2='" + (ESCALA_FLECHA.px - 1) + "' y2='5' stroke='currentColor' stroke-width='2'/></svg><span>" + longitud(ESCALA_FLECHA.m) + "</span></div>";
+      h += "<div class='flecha-leyenda'><svg width='" + ESCALA_FLECHA.px + "' height='10'><line x1='0' y1='5' x2='" + (ESCALA_FLECHA.px - 1) + "' y2='5' stroke='currentColor' stroke-width='2'/></svg><span>Flechas del modelo: " + longitud(ESCALA_FLECHA.m) + "</span></div>";
     }
     $("leyenda").innerHTML = h;
   }
@@ -401,20 +409,21 @@
     for (var j = 0; j < n; j++) for (var i = 0; i < n; i++)
       pts.push([lim.oeste + (i + 0.5) / n * (lim.este - lim.oeste), lim.sur + (j + 0.5) / n * (lim.norte - lim.sur)]);
     var u = MO.enPuntos(F, pts, S.nu);
-    var hmax = Math.max.apply(null, u.map(function (d) { return Math.hypot(d[0], d[1]); }));
+    var hmax = Math.max.apply(null, u.map(function (d) { var h = Math.hypot(d[0], d[1]); return isFinite(h) ? h : 0; }));
     if (!(hmax > 0)) { pintarCapa(); return; }
     var celda = (lim.este - lim.oeste) / n;              // grados
     var k = 0.9 * celda / hmax;                           // grados por metro
     var Pr = G.Proyeccion((lim.oeste + lim.este) / 2, (lim.sur + lim.norte) / 2);
     pts.forEach(function (p, q) {
       var d = u[q], m = Math.hypot(d[0], d[1]);
-      if (m < hmax * 0.02) return;
+      if (!isFinite(m) || m < hmax * 0.02) return;
       flecha(capaFlechas, p, d, k, "#1f2328");
     });
     // escala de la leyenda: un valor redondo cercano a la mitad del máximo
     var objetivo = hmax / 2, mag = Math.pow(10, Math.floor(Math.log10(objetivo)));
     var redondo = [1, 2, 5, 10].map(function (x) { return x * mag; }).filter(function (x) { return x <= objetivo * 1.5; }).pop() || mag;
-    var a = mapa.latLngToContainerPoint([Pr.lat0, Pr.lon0]), b = mapa.latLngToContainerPoint([Pr.lat0, Pr.lon0 + redondo * k]);
+    var cl0 = Math.cos(Pr.lat0 * Math.PI / 180);
+    var a = mapa.latLngToContainerPoint([Pr.lat0, Pr.lon0]), b = mapa.latLngToContainerPoint([Pr.lat0, Pr.lon0 + redondo * k / cl0]);
     ESCALA_FLECHA = { m: redondo, px: Math.max(8, Math.round(Math.abs(b.x - a.x))) };
     pintarCapa();
   }
@@ -428,7 +437,10 @@
     capa.addLayer(L.polyline([[p[1], p[0]], [q[1], q[0]]], { color: color, weight: peso || 1.6, interactive: false }));
     capa.addLayer(L.polyline([[a1[1], a1[0]], [q[1], q[0]], [a2[1], a2[0]]], { color: color, weight: peso || 1.6, interactive: false }));
   }
-  mapaListo(function () { mapa.on("zoomend", function () { if (S.flechas) pintarFlechas(); }); });
+  mapaListo(function () {
+    mapa.on("zoomend", function () { if (S.flechas) pintarFlechas(); pintarGNSS(); });
+    mapa.on("overlayadd overlayremove", function () { pintarCapa(); });
+  });
   function mapaListo(fn) { if (mapa) fn(); else setTimeout(function () { mapaListo(fn); }, 50); }
 
   function resumen() {
@@ -436,6 +448,7 @@
     F.forEach(function (x) { m0 += O.momento(x, S.mu * 1e9); });
     var umax = -Infinity, umin = Infinity, hmax = 0;
     for (var k = 0; k < MALLA.u.length; k++) {
+      if (!isFinite(MALLA.u[k])) continue;
       umax = Math.max(umax, MALLA.u[k]); umin = Math.min(umin, MALLA.u[k]); hmax = Math.max(hmax, Math.hypot(MALLA.e[k], MALLA.n[k]));
     }
     var x = S.fallas[S.sel], fx = F[S.sel], zb = x.ztop + x.W * Math.sin(x.buz * Math.PI / 180);
@@ -471,6 +484,10 @@
 
   function consultar(ll) {
     var u = MO.enPuntos(fallasModelo(), [ll], S.nu)[0];
+    if (!isFinite(u[0])) {
+      $("r-punto").innerHTML = "<p class='nota'>El punto está sobre la traza de la falla: ahí el desplazamiento salta y no tiene un valor único.</p>";
+      return;
+    }
     var l = O.los(u, losVector());
     $("r-punto").innerHTML = "<h3>En " + f(ll[1], 4) + "°, " + f(ll[0], 4) + "°</h3><div class='tabla'><table class='consulta'><tbody>" +
       "<tr><th>Este</th><td class='num'>" + longitud(u[0]) + "</td><th>Norte</th><td class='num'>" + longitud(u[1]) + "</td></tr>" +
@@ -560,23 +577,31 @@
     $("g-tabla").innerHTML = h;
     pintarGNSS(R);
   }
+  var ESCALA_GNSS = null;
   function pintarGNSS(R) {
-    capaGNSS.clearLayers();
+    capaGNSS.clearLayers(); ESCALA_GNSS = null;
     if (!R) {
       var L0 = observaciones();
-      if (!L0.obs.length) return;
+      if (!L0.obs.length) { pintarCapa(); return; }
       R = MO.comparar(fallasModelo(), L0.obs, S.nu);
     }
-    var hmax = Math.max.apply(null, R.filas.map(function (r) { return Math.max(Math.hypot(r.obs[0], r.obs[1]), Math.hypot(r.mod[0], r.mod[1])); }));
-    if (!(hmax > 0)) return;
+    var hmax = Math.max.apply(null, R.filas.map(function (r) { var v = Math.max(Math.hypot(r.obs[0], r.obs[1]), Math.hypot(r.mod[0], r.mod[1])); return isFinite(v) ? v : 0; }));
+    if (!(hmax > 0)) { pintarCapa(); return; }
     var lim = MALLA ? MALLA.lim : null, ancho = lim ? lim.este - lim.oeste : 2;
     var k = 0.18 * ancho / hmax;
+    var latm = lim ? (lim.sur + lim.norte) / 2 : 0, lonm = lim ? (lim.oeste + lim.este) / 2 : 0, clm = Math.cos(latm * Math.PI / 180);
+    var objetivo = hmax / 3, mag = Math.pow(10, Math.floor(Math.log10(objetivo)));
+    var redondo = [1, 2, 5, 10].map(function (x) { return x * mag; }).filter(function (x) { return x <= objetivo * 1.5; }).pop() || mag;
+    var pa = mapa.latLngToContainerPoint([latm, lonm]), pb = mapa.latLngToContainerPoint([latm, lonm + redondo * k / clm]);
+    ESCALA_GNSS = { m: redondo, px: Math.max(8, Math.round(Math.abs(pb.x - pa.x))) };
     R.filas.forEach(function (r) {
+      if (!isFinite(r.mod[0])) return;
       flecha(capaGNSS, [r.lon, r.lat], r.obs, k, "#111", 2.2);
       flecha(capaGNSS, [r.lon, r.lat], r.mod, k, "#c0392b", 2.2);
       capaGNSS.addLayer(L.circleMarker([r.lat, r.lon], { radius: 3, color: "#111", fillOpacity: 1, weight: 1 })
         .bindTooltip(esc(r.id) + ": obs " + longitud(Math.hypot(r.obs[0], r.obs[1])) + " horiz., " + longitud(r.obs[2]) + " vert.; modelo " + longitud(Math.hypot(r.mod[0], r.mod[1])) + ", " + longitud(r.mod[2])));
     });
+    pintarCapa();
   }
   $("g-invertir").addEventListener("click", function () {
     var L0 = observaciones();

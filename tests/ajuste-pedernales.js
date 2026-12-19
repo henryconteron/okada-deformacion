@@ -75,9 +75,17 @@ function resumen(x) {
            vr: 1 - sres / sobs, PEEC_mm: peec.map(function (v) { return v * 1000; }) };
 }
 
-// a) Geometría publicada: borde superior a 15 km sobre el techo de la placa (Slab2, rumbo 20°,
-//    buzamiento 22°), 100 km de largo, base a 30 km, rake 122°, M0 = 5.4e20 N·m con μ = 30 GPa.
-var A = { lon0: -80.576, lat0: -0.062, ztop: 15, rumbo: 20, buz: 22, L: 100, W: 15 / Math.sin(22 * Math.PI / 180), rake: 122 };
+// a) Geometría publicada, sin ajuste. Techo de la placa en Slab2 (Hayes et al., 2018): entre las
+//    curvas de 20 y 40 km, rumbo 20.5° y buzamiento 23.4° (ajuste de recta a la curva de 20 km entre
+//    0.6° S y 0.4° N); la curva de 20 km pasa por (−80.471, −0.1). Deslizamiento entre 15 y 30 km y
+//    a lo largo de 100 km (Nocquet et al., 2017), centrado en 0.1° S; rake 122°; M0 = 5.4e20 N·m, μ = 30 GPa.
+var A = { rumbo: 20.5, buz: 23.4, ztop: 15, L: 100, rake: 122 };
+A.W = (30 - A.ztop) / Math.sin(A.buz * Math.PI / 180);
+(function () {
+  var Q = G.Proyeccion(-80.471, -0.1), sube = (20 - A.ztop) / Math.tan(A.buz * Math.PI / 180), az = (A.rumbo - 90) * Math.PI / 180;
+  var g = Q.aGeo(sube * Math.sin(az), sube * Math.cos(az));
+  A.lon0 = g[0]; A.lat0 = g[1];
+})();
 A.slip = 5.4e20 / (MU * A.L * 1e3 * A.W * 1e3);
 var a = resumen([A.lon0, A.lat0, A.ztop, A.rumbo, A.buz, A.L, A.W, A.rake, A.slip]);
 

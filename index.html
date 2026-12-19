@@ -154,7 +154,7 @@
                 <label class="campo">Longitud de onda
                   <span class="con-unidad" data-u="cm"><input type="number" id="s-lambda" min="1" max="30" step="0.01"></span></label>
               </div>
-              <p class="nota">Radar que mira a la derecha de la órbita. Positivo es acercamiento al satélite. Los valores de cada satélite son típicos para el centro de la imagen; la incidencia real cambia de un borde a otro, así que conviene poner la de tu escena.</p>
+              <p class="nota">Radar que mira a la derecha de la órbita. Positivo es acercamiento al satélite. Los valores de cada satélite son aproximados para el ecuador y el centro del barrido; la incidencia real cambia de un borde a otro de la imagen (29° a 46° en Sentinel-1 IW), así que conviene poner la de tu escena.</p>
             </div>
           </div>
         </div>
@@ -188,7 +188,7 @@
         </div>
         <p class="nota" id="p-nota"></p>
         <div class="grafico-cont" id="g-perfil"></div>
-        <p class="nota">Abajo, corte vertical con la falla proyectada en el plano del perfil (sin exageración vertical). La componente paralela es positiva en la dirección de A hacia B.</p>
+        <p class="nota">Abajo, corte vertical con la falla proyectada en el plano del perfil (sin exageración vertical). La componente paralela es positiva en la dirección de A hacia B y la perpendicular, hacia la derecha de esa dirección.</p>
         <div class="grafico-cont" id="g-corte"></div>
       </div>
     </section>

@@ -87,6 +87,12 @@ cerca(r1 / r2, 4, 0.05, "Campo lejano: decae como 1/r²");
 // Continuidad cerca de 90°.
 var g1 = O.okada85(2, 3, 4, 89.999, 3, 2, 0, 0, 1, 0.25), g2 = O.okada85(2, 3, 4, 90, 3, 2, 0, 0, 1, 0.25);
 cerca(g1[1], g2[1], 1e-6, "Continuidad del desplazamiento entre 89.999° y 90°");
+// Sobre la traza de una falla que llega a la superficie no hay valor único: NaN.
+var fsup = { e0: 0, n0: 0, ztop: 0, rumbo: 0, buz: 60, L: 10, W: 5, rake: 90, slip: 1, apertura: 0 };
+ok(isNaN(O.desplazamiento(0, 3, fsup, 0.25)[2]) && isNaN(O.desplazamiento(0, 5, fsup, 0.25)[0]), "Traza superficial: NaN sobre la traza y en sus extremos");
+ok(isFinite(O.desplazamiento(1e-6, 3, fsup, 0.25)[2]) && isFinite(O.desplazamiento(0, 5.001, fsup, 0.25)[2]), "Traza superficial: valores finitos junto a la traza");
+var salto = O.desplazamiento(1e-6, 3, fsup, 0.25)[2] - O.desplazamiento(-1e-6, 3, fsup, 0.25)[2];
+cerca(salto, Math.sin(Math.PI / 3), 1e-4, "Traza superficial: el salto vertical a través de la traza es D·sen δ");
 // Rumbo: girar la falla gira el campo.
 var fr = Object.assign({}, fi, { rumbo: 90 }), ur = O.desplazamiento(0, -3, fr, 0.25), u0 = O.desplazamiento(3, 0, fi, 0.25);
 cerca(ur[2], u0[2], 1e-12, "Rotar el rumbo 90° rota el campo (vertical)");
@@ -96,12 +102,12 @@ cerca(ur[1], -u0[0], 1e-12, "Rotar el rumbo 90° rota el campo (horizontal)");
 cerca(O.mwDeM0(O.m0DeMw(7.3)), 7.3, 1e-12, "Mw → M0 → Mw");
 cerca(O.mwDeM0(5.4e20), 7.755, 0.001, "M0 = 5.4e20 N·m → Mw 7.75");
 cerca(O.momento({ L: 100, W: 40, slip: 4.5 }, 3e10), 5.4e20, 1e6, "M0 = μ L W D");
-var vd = O.vectorLOS(-167.5, 39);
+var vd = O.vectorLOS(-168.0, 37.5);
 cerca(Math.hypot(vd[0], vd[1], vd[2]), 1, 1e-12, "LOS: vector unitario");
-ok(vd[0] > 0.6 && vd[2] > 0.7, "LOS descendente: el satélite está al este y arriba");
-var va = O.vectorLOS(-12.5, 39);
-ok(va[0] < -0.6, "LOS ascendente: el satélite está al oeste");
-cerca(O.los([0, 0, 1], va), Math.cos(39 * Math.PI / 180), 1e-12, "LOS de un levantamiento puro = cos θ");
+ok(vd[0] > 0.55 && vd[2] > 0.7, "LOS descendente: el satélite está al este y arriba");
+var va = O.vectorLOS(-12.0, 37.5);
+ok(va[0] < -0.55, "LOS ascendente: el satélite está al oeste");
+cerca(O.los([0, 0, 1], va), Math.cos(37.5 * Math.PI / 180), 1e-12, "LOS de un levantamiento puro = cos θ");
 var P = G.Proyeccion(-78.5, -0.2), xy = P.aKm(-78.0, 0.3), gg = P.aGeo(xy[0], xy[1]);
 cerca(gg[0], -78.0, 1e-12, "Proyección ida y vuelta (lon)");
 cerca(gg[1], 0.3, 1e-12, "Proyección ida y vuelta (lat)");
@@ -138,7 +144,7 @@ ok(isNaN(lec.obs[1].u), "Lectura GNSS: vertical faltante queda vacío");
 
 // ---------------------------------------------------------------- 6. Pedernales 2016
 var PED = require(path.join(__dirname, "ajuste-pedernales.js"));
-ok(PED.directo.vr > 0.8 && PED.directo.vr < 0.87, "Pedernales directo: reducción de varianza " + PED.directo.vr.toFixed(3));
+ok(PED.directo.vr > 0.8 && PED.directo.vr < 0.88, "Pedernales directo: reducción de varianza " + PED.directo.vr.toFixed(3));
 ok(PED.directo.PEEC_mm[0] < -600 && PED.directo.PEEC_mm[0] > -900, "Pedernales directo: PEEC hacia el oeste " + PED.directo.PEEC_mm[0].toFixed(0) + " mm (obs. −693)");
 ok(PED.directo.PEEC_mm[2] < 0, "Pedernales directo: hundimiento en PEEC");
 var gp = PED.geometria_publicada;

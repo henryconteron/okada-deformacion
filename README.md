@@ -21,11 +21,11 @@ La pestaña **Metodología** tiene todas las ecuaciones, la verificación y las 
 node tests/pruebas.js
 ```
 
-99 pruebas, entre ellas:
+102 pruebas, entre ellas:
 
 - Los 18 desplazamientos de la tabla 2 de Okada (1985), casos 2 y 3, en las cuatro cifras de la tabla, y sus 36 derivadas por diferencias finitas.
 - 1500 puntos de 60 fallas al azar comparados con DC3D (Okada, 1992; traducción en C de pyrocko) y con dislocaciones triangulares (Nikkhoo y Walter, 2015; librería cutde): diferencias menores que una millonésima del desplazamiento máximo. Los valores están en `tests/referencias.json` y se generan con `tests/generar_referencias.py` (necesita `pip install pyrocko cutde`).
-- Simetrías, superposición, decaimiento lejano, línea de vista, proyección, inversión con datos sintéticos y lectura de archivos GNSS.
+- Simetrías, superposición, salto a través de la traza (D·sen δ), decaimiento lejano, línea de vista, proyección, inversión con datos sintéticos y lectura de archivos GNSS.
 - El sismo de Pedernales 2016 con los 17 desplazamientos GNSS de Béjar-Pizarro et al. (2018): con la geometría publicada, el ajuste recupera un momento de 5.1 × 10²⁰ N·m y un rake de 120°, cerca de los valores publicados (4.9–5.4 × 10²⁰ N·m y 120–123°). `node tests/ajuste-pedernales.js` reproduce los tres experimentos de la sección 6 de la metodología.
 
 Necesitan Node 18 o más nuevo.

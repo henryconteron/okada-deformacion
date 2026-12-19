@@ -66,7 +66,7 @@
   }
   function leyenda(L, items) {
     var g = el("g", {}, L.svg), x = L.x0 + 10, y = L.y1 + 8, alto = items.length * 18 + 8;
-    el("rect", { x: x - 4, y: y - 2, width: 190, height: alto, rx: 6, class: "fondo-leyenda" }, g);
+    el("rect", { x: x - 4, y: y - 2, width: 215, height: alto, rx: 6, class: "fondo-leyenda" }, g);
     items.forEach(function (it, i) {
       var yy = y + 12 + i * 18;
       el("line", { x1: x + 2, x2: x + 26, y1: yy - 4, y2: yy - 4, class: "linea " + it.clase }, g);
@@ -78,7 +78,7 @@
   function perfil(cont, P, losP) {
     var L = lienzo(cont, "Perfil de desplazamiento", 330);
     var todos = P.u.concat(P.par, P.perp, losP || []);
-    var max = Math.max.apply(null, todos.map(Math.abs));
+    var max = Math.max.apply(null, todos.filter(isFinite).map(Math.abs).concat([0]));
     var k = max < 0.5 ? 100 : 1, unidad = k === 100 ? "cm" : "m";
     function esc(a) { return a.map(function (v) { return v * k; }); }
     var ex = [0, P.largo], ey = extremos(todos.map(function (v) { return v * k; }).concat([0]));
@@ -88,7 +88,7 @@
     linea(L, P.d, esc(P.u), sx, sy, "s-u");
     linea(L, P.d, esc(P.par), sx, sy, "s-par");
     linea(L, P.d, esc(P.perp), sx, sy, "s-perp");
-    var it = [{ clase: "s-u", texto: "Vertical" }, { clase: "s-par", texto: "Horizontal paralela (A→B)" }, { clase: "s-perp", texto: "Horizontal perpendicular" }];
+    var it = [{ clase: "s-u", texto: "Vertical" }, { clase: "s-par", texto: "Horizontal paralela (A→B)" }, { clase: "s-perp", texto: "Horizontal perp. (+ a la derecha)" }];
     if (losP) { linea(L, P.d, esc(losP), sx, sy, "s-los discontinua"); it.push({ clase: "s-los discontinua", texto: "Línea de vista InSAR" }); }
     leyenda(L, it);
     return { k: k, unidad: unidad };

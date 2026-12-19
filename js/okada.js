@@ -91,6 +91,11 @@
     var ux = -U1 / PI2 * s[0] - U2 / PI2 * s[3] + U3 / PI2 * s[6];
     var uy = -U1 / PI2 * s[1] - U2 / PI2 * s[4] + U3 / PI2 * s[7];
     var uz = -U1 / PI2 * s[2] - U2 / PI2 * s[5] + U3 / PI2 * s[8];
+    // Sobre la traza de una falla que llega a la superficie el desplazamiento
+    // es discontinuo y no tiene un valor único: se devuelve NaN.
+    var tam = L + W, tol = 1e-9 * tam;
+    if (d - W * sd <= tol && Math.abs(y - W * cd) <= tol && x >= -tol && x <= L + tol) return [NaN, NaN, NaN];
+    if (!isFinite(ux) || !isFinite(uy) || !isFinite(uz)) return [NaN, NaN, NaN];
     return [ux, uy, uz];
   }
 
