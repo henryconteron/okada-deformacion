@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Modelador de deformación cosísmica con Okada (1985): dibuja una falla rectangular, dale deslizamiento o magnitud y ve cuánto se mueve el terreno en mapa, perfil, línea de vista InSAR y comparado con GNSS. Validado con la tabla 2 de Okada y con el sismo de Pedernales 2016.">
+  <title>Deformación cosísmica (Okada)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="contenedor cab-fila">
+      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
+        <rect class="l-c3" x="0" y="34" width="64" height="14"/>
+        <path class="l-c2" d="M0 26 C 16 26, 22 18, 32 18 C 42 18, 48 30, 64 30 V34 H0 Z"/>
+        <path class="l-falla" d="M22 46 L38 22" fill="none"/>
+        <path class="l-falla" d="M6 12 l6 -4 M20 9 l6 -4 M34 9 l6 -2 M48 12 l6 1" fill="none"/>
+      </svg>
+      <div class="cab-texto">
+        <h1>Deformación cosísmica</h1>
+        <p class="sub">Dibujas una falla, le das deslizamiento o magnitud y ves cuánto se levanta, se hunde y se desplaza el terreno, con las ecuaciones de Okada (1985) para un semiespacio elástico.</p>
+      </div>
+      <details class="menu-informe">
+        <summary>Compartir y datos</summary>
+        <div class="menu">
+          <button id="i-enlace" type="button">Copiar enlace con el modelo</button>
+          <button id="i-csv" type="button">Descargar la malla (CSV)</button>
+          <button id="i-geojson" type="button">Descargar las fallas (GeoJSON)</button>
+          <button id="i-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
+          <p class="menu-nota">El modelo se guarda en este navegador.</p>
+        </div>
+      </details>
+    </div>
+    <div class="contenedor"><p class="nota-estado oculta" id="i-nota" aria-live="polite"></p></div>
+  </header>
+
+  <nav class="pestanas" role="tablist" aria-label="Secciones">
+    <div class="contenedor">
+      <button role="tab" data-panel="modelo" class="activa" aria-selected="true">Modelo</button>
+      <button role="tab" data-panel="perfil" aria-selected="false">Perfil</button>
+      <button role="tab" data-panel="gnss" aria-selected="false">Comparar con GNSS</button>
+      <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
+    </div>
+  </nav>
+
+  <main class="contenedor">
+
+    <!-- ================= MODELO ================= -->
+    <section id="modelo" class="panel activo" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta">
+              <h2>Falla</h2>
+              <label class="campo">Ejemplo
+                <select id="x-ejemplo">
+                  <option value="">Elegir…</option>
+                  <option value="pedernales">Pedernales 2016, Mw 7.8 (interfase)</option>
+                  <option value="inversa">Falla inversa cortical, Mw 6.5</option>
+                  <option value="rumbo">Falla de rumbo dextral, Mw 7.0</option>
+                  <option value="normal">Falla normal, Mw 6.5</option>
+                </select>
+              </label>
+            </div>
+            <div class="lista-segmentos" id="f-segmentos" role="tablist" aria-label="Segmentos de falla"></div>
+            <div class="acciones">
+              <button class="boton suave mini" id="f-dibujar" type="button">Dibujar el borde superior en el mapa</button>
+              <button class="boton suave mini" id="f-agregar" type="button">Agregar segmento</button>
+              <button class="boton suave mini" id="f-quitar" type="button">Quitar este segmento</button>
+            </div>
+            <p class="nota" id="f-dibujar-nota">Toca dos puntos en el mapa: el primero y el último del borde superior de la falla, de modo que la falla buce hacia tu derecha. También puedes tocar una falla GEM para usar su traza.</p>
+
+            <h3>Posición y geometría</h3>
+            <div class="rejilla-entradas">
+              <label class="campo">Longitud del centro del borde superior
+                <span class="con-unidad" data-u="°"><input type="number" id="f-lon" step="0.001"></span></label>
+              <label class="campo">Latitud del centro del borde superior
+                <span class="con-unidad" data-u="°"><input type="number" id="f-lat" step="0.001"></span></label>
+              <label class="campo">Profundidad del borde superior
+                <span class="con-unidad" data-u="km"><input type="number" id="f-ztop" min="0" max="200" step="0.5"></span></label>
+              <label class="campo">Rumbo (buza a la derecha)
+                <span class="con-unidad" data-u="°"><input type="number" id="f-rumbo" min="0" max="360" step="1"></span></label>
+              <label class="campo">Buzamiento
+                <span class="con-unidad" data-u="°"><input type="number" id="f-buz" min="1" max="90" step="1"></span></label>
+              <label class="campo">Largo (a lo largo del rumbo)
+                <span class="con-unidad" data-u="km"><input type="number" id="f-L" min="0.1" max="1500" step="1"></span></label>
+              <label class="campo">Ancho (a lo largo del buzamiento)
+                <span class="con-unidad" data-u="km"><input type="number" id="f-W" min="0.1" max="500" step="1"></span></label>
+            </div>
+            <p class="nota" id="f-geo-nota"></p>
+
+            <h3>Deslizamiento</h3>
+            <div class="rejilla-entradas">
+              <label class="campo">Rake (90 inversa, −90 normal, 0 sinestral, 180 dextral)
+                <span class="con-unidad" data-u="°"><input type="number" id="f-rake" min="-180" max="180" step="1"></span></label>
+              <label class="campo">Definir con
+                <select id="f-modo"><option value="slip">Deslizamiento</option><option value="mw">Magnitud Mw</option></select></label>
+              <label class="campo" id="c-slip">Deslizamiento
+                <span class="con-unidad" data-u="m"><input type="number" id="f-slip" min="0" max="100" step="0.1"></span></label>
+              <label class="campo oculto" id="c-mw">Magnitud del segmento
+                <span class="con-unidad" data-u="Mw"><input type="number" id="f-mw" min="3" max="9.6" step="0.05"></span></label>
+              <label class="campo">Apertura (tensional)
+                <span class="con-unidad" data-u="m"><input type="number" id="f-ap" min="-50" max="50" step="0.1"></span></label>
+            </div>
+            <div class="cifras" id="f-cifras"></div>
+            <div id="f-avisos"></div>
+
+            <details class="desplegable" id="o-medio">
+              <summary>Medio elástico</summary>
+              <div class="rejilla-entradas">
+                <label class="campo">Coeficiente de Poisson ν
+                  <input type="number" id="m-nu" min="0" max="0.49" step="0.01"></label>
+                <label class="campo">Módulo de corte μ (solo para Mw)
+                  <span class="con-unidad" data-u="GPa"><input type="number" id="m-mu" min="1" max="100" step="1"></span></label>
+              </div>
+              <p class="nota">El desplazamiento depende solo de ν. El módulo de corte solo entra al convertir entre deslizamiento y momento sísmico, M<sub>0</sub> = μ·L·W·D.</p>
+            </details>
+          </div>
+
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Mapa</h2></div>
+            <div class="rejilla-entradas">
+              <label class="campo">Qué mostrar
+                <select id="v-comp">
+                  <option value="u">Vertical (levantamiento y hundimiento)</option>
+                  <option value="e">Este</option>
+                  <option value="n">Norte</option>
+                  <option value="h">Horizontal total</option>
+                  <option value="los">Línea de vista InSAR</option>
+                  <option value="fase">Interferograma envuelto</option>
+                </select></label>
+              <label class="campo">Resolución de la malla
+                <select id="v-res"><option value="80">80 × 80</option><option value="140">140 × 140</option><option value="220">220 × 220</option></select></label>
+              <label class="campo">Margen alrededor de la falla
+                <select id="v-margen"><option value="1">Pequeño</option><option value="1.6">Medio</option><option value="2.5">Grande</option></select></label>
+            </div>
+            <label class="check"><input type="checkbox" id="v-flechas"> Flechas del desplazamiento horizontal</label>
+            <div id="b-insar" class="oculto">
+              <h3>Geometría del satélite</h3>
+              <div class="rejilla-entradas">
+                <label class="campo">Satélite y órbita
+                  <select id="s-preset">
+                    <option value="s1a">Sentinel-1, ascendente</option>
+                    <option value="s1d">Sentinel-1, descendente</option>
+                    <option value="a2a">ALOS-2, ascendente</option>
+                    <option value="a2d">ALOS-2, descendente</option>
+                    <option value="otro">Otro</option>
+                  </select></label>
+                <label class="campo">Rumbo de vuelo
+                  <span class="con-unidad" data-u="°"><input type="number" id="s-rumbo" min="-360" max="360" step="0.1"></span></label>
+                <label class="campo">Incidencia
+                  <span class="con-unidad" data-u="°"><input type="number" id="s-inc" min="5" max="70" step="0.1"></span></label>
+                <label class="campo">Longitud de onda
+                  <span class="con-unidad" data-u="cm"><input type="number" id="s-lambda" min="1" max="30" step="0.01"></span></label>
+              </div>
+              <p class="nota">Radar que mira a la derecha de la órbita. Positivo es acercamiento al satélite. Los valores de cada satélite son típicos para el centro de la imagen; la incidencia real cambia de un borde a otro, así que conviene poner la de tu escena.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-res con-res">
+          <div class="tarjeta">
+            <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de deformación"></div></div>
+            <div class="mapa-barra">
+              <p class="nota" id="m-nota">Toca el mapa para ver el desplazamiento en ese punto.</p>
+            </div>
+          </div>
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Resultados</h2></div>
+            <div class="cifras" id="r-cifras"></div>
+            <div id="r-punto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PERFIL ================= -->
+    <section id="perfil" class="panel" role="tabpanel">
+      <div class="tarjeta">
+        <div class="tit-tarjeta">
+          <h2>Perfil de desplazamiento</h2>
+          <div class="acciones">
+            <button class="boton suave mini" id="p-trazar" type="button">Trazar perfil en el mapa</button>
+            <button class="boton suave mini" id="p-auto" type="button">Perfil perpendicular a la falla</button>
+            <button class="boton suave mini" id="p-csv" type="button">Descargar perfil (CSV)</button>
+          </div>
+        </div>
+        <p class="nota" id="p-nota"></p>
+        <div class="grafico-cont" id="g-perfil"></div>
+        <p class="nota">Abajo, corte vertical con la falla proyectada en el plano del perfil (sin exageración vertical). La componente paralela es positiva en la dirección de A hacia B.</p>
+        <div class="grafico-cont" id="g-corte"></div>
+      </div>
+    </section>
+
+    <!-- ================= GNSS ================= -->
+    <section id="gnss" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta">
+              <h2>Observaciones GNSS</h2>
+              <button class="boton suave mini" id="g-ejemplo" type="button">Cargar Pedernales 2016</button>
+            </div>
+            <p class="nota">Una estación por línea: código, longitud, latitud, Este, Norte, Vertical y, si las tienes, sus desviaciones σE, σN, σU. Separadas por comas, punto y coma, tabuladores o espacios.</p>
+            <textarea id="g-texto" class="textarea-gnss" spellcheck="false" placeholder="ESMR -79.724 0.935 -23.50 -13.12 -9.73 0.10 0.09 0.48"></textarea>
+            <div class="fila">
+              <label class="campo">Unidades
+                <select id="g-unidad"><option value="mm">mm</option><option value="m">m</option></select></label>
+              <button class="boton" id="g-comparar" type="button">Comparar con el modelo</button>
+            </div>
+            <p class="nota" id="g-fuente"></p>
+          </div>
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Ajustar el deslizamiento</h2></div>
+            <p class="nota">Con la geometría de las fallas fija, busca el deslizamiento y el rake de cada segmento que mejor reproducen las observaciones (mínimos cuadrados ponderados por σ; σ mínima de 5 mm en horizontal y 10 mm en vertical). Es un problema lineal, así que la solución es única si las estaciones lo resuelven.</p>
+            <label class="check"><input type="checkbox" id="g-vertical" checked> Usar también la componente vertical</label>
+            <div class="acciones"><button class="boton suave" id="g-invertir" type="button">Ajustar y aplicar al modelo</button></div>
+            <div id="g-inv"></div>
+          </div>
+        </div>
+        <div class="col-res con-res">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Observado y modelado</h2></div>
+            <div class="cifras" id="g-cifras"></div>
+            <div class="grafico-cont" id="g-dispersion"></div>
+            <div class="tabla" id="g-tabla"></div>
+            <p class="nota">En el mapa de la pestaña Modelo, las flechas negras son las observaciones y las rojas el modelo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= METODOLOGÍA ================= -->
+    <section id="metodologia" class="panel texto" role="tabpanel">
+      <div class="tarjeta" id="metodo"></div>
+    </section>
+  </main>
+
+  <footer class="contenedor pie-pagina">
+    <p>Código abierto bajo licencia MIT · <a href="https://github.com/henryconteron/okada-deformacion">Repositorio en GitHub</a> · Ver también la <a href="https://henryconteron.github.io/calculadora-paleosismica/">calculadora paleosísmica</a>, el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
+    <p>Semiespacio elástico homogéneo con deslizamiento uniforme: un modelo de primer orden con fines académicos.</p>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="js/okada.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/modelo.js"></script>
+  <script src="js/colores.js"></script>
+  <script src="js/graficos.js"></script>
+  <script src="js/metodologia.js"></script>
+  <script src="js/app.js"></script>
+</body></html>
