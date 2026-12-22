@@ -1,8 +1,10 @@
 {
- "descripcion": "Desplazamientos cosísmicos GNSS del sismo de Pedernales (16 abr 2016, Mw 7.8) en 17 estaciones cGPS. Tabla 1 de Béjar-Pizarro et al. (2018), Remote Sensing 10(6), 899, doi:10.3390/rs10060899, licencia CC BY 3.0. Unidades: mm; longitud y latitud en grados decimales.",
+ "descripcion": "Desplazamientos cosísmicos GNSS del sismo de Pedernales (16 abr 2016, Mw 7.8) en 17 estaciones cGPS. Tabla 1 de Béjar-Pizarro et al. (2018), Remote Sensing 10(6), 899, doi:10.3390/rs10060899, licencia CC BY 4.0. Unidades: mm; longitud y latitud en grados decimales.",
  "fuente": "Béjar-Pizarro, M., Álvarez Gómez, J. A., Staller, A., Luna, M. P., Pérez-López, R., Monserrat, O., Chunga, K., Lima, A., Galve, J. P., et al. y Herrera, G. (2018). InSAR-based mapping to support decision-making after an earthquake. Remote Sensing, 10(6), 899.",
  "doi": "10.3390/rs10060899",
- "licencia": "CC BY 3.0",
+ "licencia": "CC BY 4.0",
+ "urlLicencia": "https://creativecommons.org/licenses/by/4.0/",
+ "adaptacion": "Transcripción de la tabla 1 a JSON, sin cambios en los valores publicados.",
  "columnas": [
   "id",
   "lon",

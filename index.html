@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Modelador de deformación cosísmica con Okada (1985): dibuja una falla rectangular, dale deslizamiento o magnitud y ve cuánto se mueve el terreno en mapa, perfil, línea de vista InSAR y comparado con GNSS. Validado con la tabla 2 de Okada y con el sismo de Pedernales 2016.">
   <title>Deformación cosísmica (Okada)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/estilo.css">
@@ -24,11 +24,11 @@
       <details class="menu-informe">
         <summary>Compartir y datos</summary>
         <div class="menu">
-          <button id="i-enlace" type="button">Copiar enlace con el modelo</button>
+          <button id="i-enlace" type="button">Copiar modelo sin datos GNSS</button>
           <button id="i-csv" type="button">Descargar la malla (CSV)</button>
-          <button id="i-geojson" type="button">Descargar las fallas (GeoJSON)</button>
+          <button id="i-geojson" type="button">Descargar fallas y parámetros (GeoJSON)</button>
           <button id="i-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
-          <p class="menu-nota">El modelo se guarda en este navegador.</p>
+          <p class="menu-nota" id="i-almacen">El modelo y las observaciones se guardan en este navegador. El enlace incluye las fallas y el perfil, sin estaciones GNSS.</p>
         </div>
       </details>
     </div>
@@ -37,17 +37,17 @@
 
   <nav class="pestanas" role="tablist" aria-label="Secciones">
     <div class="contenedor">
-      <button role="tab" data-panel="modelo" class="activa" aria-selected="true">Modelo</button>
-      <button role="tab" data-panel="perfil" aria-selected="false">Perfil</button>
-      <button role="tab" data-panel="gnss" aria-selected="false">Comparar con GNSS</button>
-      <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
+      <button role="tab" id="tab-modelo" aria-controls="modelo" tabindex="0" data-panel="modelo" class="activa" aria-selected="true">Modelo</button>
+      <button role="tab" id="tab-perfil" aria-controls="perfil" tabindex="-1" data-panel="perfil" aria-selected="false">Perfil</button>
+      <button role="tab" id="tab-gnss" aria-controls="gnss" tabindex="-1" data-panel="gnss" aria-selected="false">Comparar con GNSS</button>
+      <button role="tab" id="tab-metodologia" aria-controls="metodologia" tabindex="-1" data-panel="metodologia" aria-selected="false">Metodología</button>
     </div>
   </nav>
 
   <main class="contenedor">
 
     <!-- ================= MODELO ================= -->
-    <section id="modelo" class="panel activo" role="tabpanel">
+    <section id="modelo" tabindex="0" aria-labelledby="tab-modelo" class="panel activo" role="tabpanel">
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
@@ -63,7 +63,7 @@
                 </select>
               </label>
             </div>
-            <div class="lista-segmentos" id="f-segmentos" role="tablist" aria-label="Segmentos de falla"></div>
+            <div class="lista-segmentos" id="f-segmentos" role="group" aria-label="Segmentos de falla"></div>
             <div class="acciones">
               <button class="boton suave mini" id="f-dibujar" type="button">Dibujar el borde superior en el mapa</button>
               <button class="boton suave mini" id="f-agregar" type="button">Agregar segmento</button>
@@ -89,6 +89,7 @@
                 <span class="con-unidad" data-u="km"><input type="number" id="f-W" min="0.1" max="500" step="1"></span></label>
             </div>
             <p class="nota" id="f-geo-nota"></p>
+            <p class="nota" id="f-origen"></p>
 
             <h3>Deslizamiento</h3>
             <div class="rejilla-entradas">
@@ -105,6 +106,7 @@
             </div>
             <div class="cifras" id="f-cifras"></div>
             <div id="f-avisos"></div>
+            <p id="f-error" role="alert"></p>
 
             <details class="desplegable" id="o-medio">
               <summary>Medio elástico</summary>
@@ -161,6 +163,9 @@
 
         <div class="col-res con-res">
           <div class="tarjeta">
+            <p class="aviso" id="m-estado" role="status" hidden></p>
+            <p class="aviso" id="m-gem" role="status" hidden></p>
+            <p class="aviso" id="m-fase" role="status" hidden></p>
             <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de deformación"></div></div>
             <div class="mapa-barra">
               <p class="nota" id="m-nota">Toca el mapa para ver el desplazamiento en ese punto.</p>
@@ -176,7 +181,7 @@
     </section>
 
     <!-- ================= PERFIL ================= -->
-    <section id="perfil" class="panel" role="tabpanel">
+    <section id="perfil" tabindex="0" aria-labelledby="tab-perfil" class="panel" role="tabpanel">
       <div class="tarjeta">
         <div class="tit-tarjeta">
           <h2>Perfil de desplazamiento</h2>
@@ -186,15 +191,29 @@
             <button class="boton suave mini" id="p-csv" type="button">Descargar perfil (CSV)</button>
           </div>
         </div>
-        <p class="nota" id="p-nota"></p>
+        <form id="p-form">
+          <fieldset class="perfil-coordenadas">
+            <legend>Extremos del perfil en grados</legend>
+            <div class="rejilla-entradas">
+              <label class="campo">Longitud A<input id="p-lonA" type="number" step="any" min="-180" max="180" required></label>
+              <label class="campo">Latitud A<input id="p-latA" type="number" step="any" min="-85" max="85" required></label>
+              <label class="campo">Longitud B<input id="p-lonB" type="number" step="any" min="-180" max="180" required></label>
+              <label class="campo">Latitud B<input id="p-latB" type="number" step="any" min="-85" max="85" required></label>
+            </div>
+            <button type="submit" class="boton mini" id="p-aplicar">Aplicar coordenadas</button>
+            <span id="p-error" role="alert"></span>
+          </fieldset>
+        </form>
+        <p class="nota" id="p-nota" role="status"></p>
         <div class="grafico-cont" id="g-perfil"></div>
-        <p class="nota">Abajo, corte vertical con la falla proyectada en el plano del perfil (sin exageración vertical). La componente paralela es positiva en la dirección de A hacia B y la perpendicular, hacia la derecha de esa dirección.</p>
+        <p class="nota">Abajo, corte vertical con la falla proyectada en el plano del perfil. La componente paralela es positiva en la dirección de A hacia B y la perpendicular, hacia la derecha de esa dirección.</p>
+        <p class="nota" id="p-escala"></p>
         <div class="grafico-cont" id="g-corte"></div>
       </div>
     </section>
 
     <!-- ================= GNSS ================= -->
-    <section id="gnss" class="panel" role="tabpanel">
+    <section id="gnss" tabindex="0" aria-labelledby="tab-gnss" class="panel" role="tabpanel">
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
@@ -202,13 +221,16 @@
               <h2>Observaciones GNSS</h2>
               <button class="boton suave mini" id="g-ejemplo" type="button">Cargar Pedernales 2016</button>
             </div>
-            <p class="nota">Una estación por línea: código, longitud, latitud, Este, Norte, Vertical y, si las tienes, sus desviaciones σE, σN, σU. Separadas por comas, punto y coma, tabuladores o espacios.</p>
-            <textarea id="g-texto" class="textarea-gnss" spellcheck="false" placeholder="ESMR -79.724 0.935 -23.50 -13.12 -9.73 0.10 0.09 0.48"></textarea>
+            <p class="nota">Una estación por línea: código, longitud, latitud, Este, Norte, Vertical y, si las tienes, sus desviaciones σE, σN, σU. Separadas por comas, punto y coma, tabuladores o espacios. Decimales con punto, o con coma si las columnas no van separadas por comas. Si falta la vertical, escribe x o deja su columna vacía entre delimitadores. Las incertidumbres deben ser positivas.</p>
+            <textarea id="g-texto" aria-label="Observaciones GNSS" class="textarea-gnss" spellcheck="false" placeholder="ESMR -79.724 0.935 -23.50 -13.12 -9.73 0.10 0.09 0.48"></textarea>
             <div class="fila">
               <label class="campo">Unidades
                 <select id="g-unidad"><option value="mm">mm</option><option value="m">m</option></select></label>
               <button class="boton" id="g-comparar" type="button">Comparar con el modelo</button>
             </div>
+            <p class="nota" id="g-privacidad">Las observaciones se conservan en este navegador y quedan fuera del enlace compartido.</p>
+            <button id="g-borrar" type="button" class="boton suave mini">Borrar observaciones</button>
+            <p class="aviso" id="g-errores" role="status" hidden></p>
             <p class="nota" id="g-fuente"></p>
           </div>
           <div class="tarjeta">
@@ -216,15 +238,15 @@
             <p class="nota">Con la geometría de las fallas fija, busca el deslizamiento y el rake de cada segmento que mejor reproducen las observaciones (mínimos cuadrados ponderados por σ; σ mínima de 5 mm en horizontal y 10 mm en vertical). Es un problema lineal, así que la solución es única si las estaciones lo resuelven.</p>
             <label class="check"><input type="checkbox" id="g-vertical" checked> Usar también la componente vertical</label>
             <div class="acciones"><button class="boton suave" id="g-invertir" type="button">Ajustar y aplicar al modelo</button></div>
-            <div id="g-inv"></div>
+            <div id="g-inv" role="status"></div>
           </div>
         </div>
         <div class="col-res con-res">
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Observado y modelado</h2></div>
-            <div class="cifras" id="g-cifras"></div>
+            <div class="cifras" id="g-cifras" aria-live="polite"></div>
             <div class="grafico-cont" id="g-dispersion"></div>
-            <div class="tabla" id="g-tabla"></div>
+            <div class="tabla" id="g-tabla" tabindex="0" role="region" aria-label="Tabla de estaciones y residuos en milímetros"></div>
             <p class="nota">En el mapa de la pestaña Modelo, las flechas negras son las observaciones y las rojas el modelo.</p>
           </div>
         </div>
@@ -232,7 +254,7 @@
     </section>
 
     <!-- ================= METODOLOGÍA ================= -->
-    <section id="metodologia" class="panel texto" role="tabpanel">
+    <section id="metodologia" tabindex="0" aria-labelledby="tab-metodologia" class="panel texto" role="tabpanel">
       <div class="tarjeta" id="metodo"></div>
     </section>
   </main>
@@ -242,7 +264,7 @@
     <p>Semiespacio elástico homogéneo con deslizamiento uniforme: un modelo de primer orden con fines académicos.</p>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  <script src="vendor/leaflet/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="vendor/katex/katex.min.js"></script>
   <script src="js/okada.js"></script>

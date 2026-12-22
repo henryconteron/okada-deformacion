@@ -59,9 +59,14 @@
     if (etqX) el("text", { x: (L.x0 + L.x1) / 2, y: L.alto - 8, "text-anchor": "middle", class: "etiqueta" }, g, etqX);
     if (etqY) el("text", { x: 14, y: (L.y0 + L.y1) / 2, transform: "rotate(-90 14 " + (L.y0 + L.y1) / 2 + ")", "text-anchor": "middle", class: "etiqueta" }, g, etqY);
   }
-  function linea(L, xs, ys, sx, sy, clase) {
-    var d = "";
-    for (var i = 0; i < xs.length; i++) if (isFinite(ys[i])) d += (d ? "L" : "M") + sx(xs[i]).toFixed(1) + "," + sy(ys[i]).toFixed(1);
+  function linea(L, xs, ys, sx, sy, clase, cortes) {
+    var d = "", continuar = false;
+    for (var i = 0; i < xs.length; i++) {
+      if (!isFinite(ys[i])) { continuar = false; continue; }
+      if (continuar && cortes.some(function (x) { return xs[i - 1] < x && x <= xs[i]; })) continuar = false;
+      d += (continuar ? "L" : "M") + sx(xs[i]).toFixed(1) + "," + sy(ys[i]).toFixed(1);
+      continuar = true;
+    }
     return el("path", { d: d, class: "linea " + clase, fill: "none" }, L.svg);
   }
   function leyenda(L, items) {
@@ -85,11 +90,11 @@
     var sx = lineal(ex[0], ex[1], L.x0, L.x1), sy = lineal(ey[0], ey[1], L.y0, L.y1);
     ejes(L, sx, sy, ex, ey, "Distancia desde A (km)", "Desplazamiento (" + unidad + ")");
     el("line", { x1: L.x0, x2: L.x1, y1: sy(0), y2: sy(0), class: "guia" }, L.svg);
-    linea(L, P.d, esc(P.u), sx, sy, "s-u");
-    linea(L, P.d, esc(P.par), sx, sy, "s-par");
-    linea(L, P.d, esc(P.perp), sx, sy, "s-perp");
+    linea(L, P.d, esc(P.u), sx, sy, "s-u", P.cortes);
+    linea(L, P.d, esc(P.par), sx, sy, "s-par", P.cortes);
+    linea(L, P.d, esc(P.perp), sx, sy, "s-perp", P.cortes);
     var it = [{ clase: "s-u", texto: "Vertical" }, { clase: "s-par", texto: "Horizontal paralela (A→B)" }, { clase: "s-perp", texto: "Horizontal perp. (+ a la derecha)" }];
-    if (losP) { linea(L, P.d, esc(losP), sx, sy, "s-los discontinua"); it.push({ clase: "s-los discontinua", texto: "Línea de vista InSAR" }); }
+    if (losP) { linea(L, P.d, esc(losP), sx, sy, "s-los discontinua", P.cortes); it.push({ clase: "s-los discontinua", texto: "Línea de vista InSAR" }); }
     leyenda(L, it);
     return { k: k, unidad: unidad };
   }
@@ -124,15 +129,16 @@
       var d = c.map(function (p, i) { return (i ? "L" : "M") + sx(p.d).toFixed(1) + "," + sz(p.z).toFixed(1); }).join("") + "Z";
       el("path", { d: d, class: "falla-perfil", "clip-path": "url(#" + clip + ")" }, L.svg);
     });
+    return (L.y0 - L.y1) / zmax * P.largo / anchoUtil;
   }
 
   /* Dispersión observado contra modelado, por componente (mm). */
   function dispersion(cont, filas) {
     var L = lienzo(cont, "Observado contra modelado", 360);
     var pts = [];
-    filas.forEach(function (f) { for (var k = 0; k < 3; k++) if (isFinite(f.obs[k])) pts.push({ o: f.obs[k] * 1000, m: f.mod[k] * 1000, k: k, id: f.id }); });
+    filas.forEach(function (f) { for (var k = 0; k < 3; k++) if (isFinite(f.obs[k]) && isFinite(f.mod[k])) pts.push({ o: f.obs[k] * 1000, m: f.mod[k] * 1000, k: k, id: f.id }); });
     if (!pts.length) return;
-    var lim = Math.max.apply(null, pts.map(function (p) { return Math.max(Math.abs(p.o), Math.abs(p.m)); })) * 1.08;
+    var lim = Math.max.apply(null, pts.map(function (p) { return Math.max(Math.abs(p.o), Math.abs(p.m)); })) * 1.08 || 1;
     var ex = [-lim, lim];
     var sx = lineal(ex[0], ex[1], L.x0, L.x1), sy = lineal(ex[0], ex[1], L.y0, L.y1);
     ejes(L, sx, sy, ex, ex, "Observado (mm)", "Modelado (mm)");

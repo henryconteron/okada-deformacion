@@ -3,7 +3,7 @@ rectangulares calculados con dos códigos independientes:
   - pyrocko.modelling.okada (traducción en C de DC3D, Okada 1992)
   - cutde (dislocaciones triangulares en semiespacio, Nikkhoo y Walter 2015),
     con el rectángulo partido en dos triángulos.
-Uso: python tests/generar_referencias.py tests/referencias.json
+Uso: python tests/generar_referencias.py referencias-nuevas.json
 Necesita numpy, pyrocko y cutde (pip install pyrocko cutde).
 """
 import sys, json, math
@@ -62,7 +62,7 @@ for i in range(60):
                       dc3d=up.tolist(), tde=uc.tolist()))
 
 json.dump(dict(
-    descripcion="Desplazamientos de superficie (E, N, U en m) calculados con pyrocko (DC3D, Okada 1992) y cutde (Nikkhoo y Walter 2015). Generado con scripts/generar_referencias.py.",
+    descripcion="Desplazamientos de superficie (E, N, U en m) calculados con pyrocko (DC3D, Okada 1992) y cutde (Nikkhoo y Walter 2015). Generado con tests/generar_referencias.py.",
     casos=casos), open(sys.argv[1], 'w'))
 d = np.array([np.abs(np.array(c['dc3d']) - np.array(c['tde'])).max() / max(1e-9, np.abs(np.array(c['dc3d'])).max()) for c in casos])
 print('casos', len(casos), 'dif. máx DC3D vs TDE (relativa al máximo del caso):', d.max())

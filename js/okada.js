@@ -20,6 +20,12 @@
   var PI2 = 2 * Math.PI;
   var EPS_COS = 1e-4;  // |cos δ| menor: falla vertical (buzamiento > 89.994°)
 
+  // El núcleo y la geometría deben usar el mismo límite vertical.
+  function inclinacion(buz) {
+    var rad = buz * Math.PI / 180, cd = Math.cos(rad), sd = Math.sin(rad);
+    return Math.abs(cd) <= EPS_COS ? { cd: 0, sd: Math.sign(sd) } : { cd: cd, sd: sd };
+  }
+
   // Términos de una esquina (ξ, η) para las tres componentes de U1, U2 y U3.
   function esquina(xi, eta, q, sd, cd, a, out) {
     // a = μ/(λ+μ) = 1 − 2ν
@@ -74,9 +80,7 @@
      Devuelve [ux, uy, uz] en las unidades de U. */
   function okada85(x, y, d, dip, L, W, U1, U2, U3, nu) {
     if (nu === undefined) nu = 0.25;
-    var del = dip * Math.PI / 180;
-    var sd = Math.sin(del), cd = Math.cos(del);
-    if (Math.abs(cd) < EPS_COS) { cd = 0; sd = sd > 0 ? 1 : -1; }
+    var ang = inclinacion(dip), sd = ang.sd, cd = ang.cd;
     var a = 1 - 2 * nu;
     var p = y * cd + d * sd;
     var q = y * sd - d * cd;
@@ -105,9 +109,9 @@
      (°, buza a la derecha), buzamiento, largo L y ancho W (km), rake (°),
      deslizamiento y apertura (m). Devuelve [uE, uN, uZ] en metros. */
   function desplazamiento(e, n, f, nu) {
-    var s = f.rumbo * Math.PI / 180, del = f.buz * Math.PI / 180;
+    var s = f.rumbo * Math.PI / 180, ang = inclinacion(f.buz);
     var cs = Math.cos(s), ss = Math.sin(s);
-    var cd = Math.cos(del), sd = Math.sin(del);
+    var cd = ang.cd, sd = ang.sd;
     // Esquina de Okada: borde inferior, extremo x = 0.
     // Borde superior medio → borde inferior medio: bajar W a lo largo del
     // buzamiento, que en planta es la dirección rumbo + 90°.
@@ -152,10 +156,10 @@
 
   /* Esquinas de la falla en planta (E, N en km) y sus profundidades. */
   function esquinas(f) {
-    var s = f.rumbo * Math.PI / 180, del = f.buz * Math.PI / 180;
+    var s = f.rumbo * Math.PI / 180, ang = inclinacion(f.buz);
     var ue = [Math.sin(s), Math.cos(s)];                 // rumbo
     var ub = [Math.cos(s), -Math.sin(s)];                // dirección de buzamiento en planta
-    var h = f.W * Math.cos(del), z1 = f.ztop + f.W * Math.sin(del);
+    var h = f.W * ang.cd, z1 = f.ztop + f.W * ang.sd;
     var a = [f.e0 - ue[0] * f.L / 2, f.n0 - ue[1] * f.L / 2];
     var b = [f.e0 + ue[0] * f.L / 2, f.n0 + ue[1] * f.L / 2];
     return [
@@ -167,7 +171,7 @@
   }
 
   var api = {
-    okada85: okada85, desplazamiento: desplazamiento, desplazamientoVarias: desplazamientoVarias,
+    inclinacion: inclinacion, okada85: okada85, desplazamiento: desplazamiento, desplazamientoVarias: desplazamientoVarias,
     vectorLOS: vectorLOS, los: los, momento: momento, mwDeM0: mwDeM0, m0DeMw: m0DeMw, esquinas: esquinas
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

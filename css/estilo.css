@@ -125,7 +125,25 @@ main { padding-top: 18px; padding-bottom: 24px; }
 .par { display: grid; gap: 18px; }
 .par > .col-res > .tarjeta, .par > .col-datos > .tarjeta { margin-bottom: 0; }
 .par { margin-bottom: 18px; }
-.dos-col { display: grid; gap: 18px; }
+.dos-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.dos-col > *, .tarjeta, .perfil-coordenadas { min-width: 0; }
+.perfil-coordenadas { margin: 10px 0; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; }
+.perfil-coordenadas .rejilla-entradas { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.perfil-coordenadas legend { font-weight: 600; }
+#p-error { color: var(--error); }
+#g-fuente, #f-origen, .nota { overflow-wrap: anywhere; }
+#g-tabla:focus { outline: 3px solid var(--acento); outline-offset: 2px; }
+#g-tabla th { white-space: nowrap; text-transform: none; }
+#g-tabla caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+#g-tabla th[scope=row] { background: var(--panel); position: sticky; left: 0; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; scroll-margin-top: 80px; }
+.pestanas button:focus-visible { outline-offset: -3px; }
+@media (max-width: 560px) {
+  .tit-tarjeta, .fila, .acciones { flex-wrap: wrap; }
+  .tarjeta .rejilla-entradas { grid-template-columns: minmax(0, 1fr); }
+  .campo, .campo select, .tit-tarjeta > *, .fila > * { min-width: 0; max-width: 100%; }
+  .tit-tarjeta .boton, .acciones .boton { white-space: normal; }
+}
 .vacio {
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px;
   border: 1.5px dashed var(--borde); border-radius: var(--radio); padding: 28px 20px; color: var(--suave); min-height: 180px;
@@ -213,6 +231,8 @@ input.invalido { border-color: var(--error); background: color-mix(in srgb, var(
 .cifra.destacada b { color: var(--acento); }
 .cifra.aviso { background: var(--aviso-fondo); border-color: transparent; }
 .aviso { display: block; color: var(--aviso); font-size: .82rem; margin-top: 3px; }
+p.aviso[hidden] { display: none; }
+#f-error:not(:empty) { color: var(--error); font-weight: 600; }
 p.aviso { background: var(--aviso-fondo); padding: 8px 10px; border-radius: 8px; font-size: .9rem; }
 .error { color: var(--error); font-size: .9rem; margin: 4px 0; }
 .ec { color: var(--suave); font-size: .82rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

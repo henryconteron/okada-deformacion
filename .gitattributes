@@ -1,0 +1,2 @@
+# Conservar los bytes de las distribuciones con comprobación de integridad.
+vendor/leaflet/** -text

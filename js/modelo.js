@@ -16,7 +16,8 @@
   }
   function origen(fallas) {
     var lo = 0, la = 0;
-    fallas.forEach(function (f) { lo += f.lon; la += f.lat; });
+    var base = fallas[0].lon;
+    fallas.forEach(function (f) { lo += base + G.deltaLon(f.lon, base); la += f.lat; });
     return G.Proyeccion(lo / fallas.length, la / fallas.length);
   }
 
@@ -72,18 +73,36 @@
     return out;
   }
 
+  // Diferencias antes de envolver. Cada arista se cuenta una sola vez.
+  function muestreoFase(los, nx, lambda) {
+    var mascara = new Uint8Array(los.length), pares = 0;
+    function comprobar(i, j) {
+      if (Math.abs(los[i] - los[j]) > lambda / 4) {
+        mascara[i] = mascara[j] = 1;
+        pares++;
+      }
+    }
+    for (var i = 0; i < los.length; i++) {
+      if (i % nx) comprobar(i, i - 1);
+      if (i >= nx) comprobar(i, i - nx);
+    }
+    return { mascara: mascara, pares: pares };
+  }
+
   /* Extensión del mapa que abarca las fallas con un margen proporcional a su tamaño. */
   function extension(fallas, factor) {
     var P = origen(fallas), F = fallasKm(fallas, P);
     var xs = [], ys = [], tam = 0;
     F.forEach(function (f) {
       O.esquinas(f).forEach(function (c) { xs.push(c.e); ys.push(c.n); });
-      tam = Math.max(tam, f.L, f.W, f.ztop + f.W * Math.sin(f.buz * Math.PI / 180));
+      tam = Math.max(tam, f.L, f.W, f.ztop + f.W * O.inclinacion(f.buz).sd);
     });
     var m = tam * (factor || 1.5);
     var a = P.aGeo(Math.min.apply(null, xs) - m, Math.min.apply(null, ys) - m);
     var b = P.aGeo(Math.max.apply(null, xs) + m, Math.max.apply(null, ys) + m);
-    return { oeste: a[0], sur: a[1], este: b[0], norte: b[1] };
+    var maxLat = Math.atan(Math.sinh(Math.PI)) * 180 / Math.PI;
+    var sur = Math.max(-maxLat, a[1]), norte = Math.min(maxLat, b[1]);
+    return { oeste: a[0], sur: sur, este: b[0], norte: norte, recortada: sur !== a[1] || norte !== b[1] };
   }
 
   /* Perfil entre A y B (lon, lat). Devuelve distancias (km) y las componentes
@@ -92,7 +111,9 @@
   function perfil(fallas, A, B, n, nu) {
     var P = origen(fallas), F = fallasKm(fallas, P);
     var a = P.aKm(A[0], A[1]), b = P.aKm(B[0], B[1]);
-    var de = b[0] - a[0], dn = b[1] - a[1], Ltot = Math.hypot(de, dn);
+    // El arco corto de AB puede cruzar el meridiano opuesto al origen.
+    var de = P.aKm(P.lon0 + G.deltaLon(B[0], A[0]), P.lat0)[0], dn = b[1] - a[1], Ltot = Math.hypot(de, dn);
+    if (!(Ltot > 0) || !Number.isInteger(n) || n < 2) throw new RangeError("El perfil requiere dos puntos distintos y dos muestras como mínimo.");
     var ue = de / Ltot, un = dn / Ltot;
     var out = { d: [], u: [], par: [], perp: [], e: [], n: [], lon: [], lat: [], largo: Ltot, az: (Math.atan2(de, dn) * 180 / Math.PI + 360) % 360 };
     for (var i = 0; i < n; i++) {
@@ -110,6 +131,15 @@
         return { d: rx * ue + ry * un, fuera: rx * un - ry * ue, z: c.z };
       });
     });
+    // Intersección de AB con el borde superior de cada ruptura superficial.
+    out.cortes = [];
+    out.fallas.forEach(function (c) {
+      var a = c[0], b = c[1];
+      if (a.z !== 0 || a.fuera === b.fuera) return;
+      var t = a.fuera / (a.fuera - b.fuera);
+      var cruce = a.d + t * (b.d - a.d);
+      if (t >= 0 && t <= 1 && cruce > 0 && cruce < Ltot) out.cortes.push(cruce);
+    });
     return out;
   }
 
@@ -120,15 +150,17 @@
       return { id: o.id, lon: o.lon, lat: o.lat, obs: [o.e, o.n, o.u], mod: m[i],
                res: [o.e - m[i][0], o.n - m[i][1], isFinite(o.u) ? o.u - m[i][2] : NaN] };
     });
+    var cuentas = [];
     function rms(k) {
       var s = 0, c = 0;
       filas.forEach(function (f) { if (isFinite(f.res[k])) { s += f.res[k] * f.res[k]; c++; } });
+      cuentas[k] = c;
       return c ? Math.sqrt(s / c) : NaN;
     }
     // Reducción de varianza: 1 − Σres² / Σobs²
     var sr = 0, so = 0;
     filas.forEach(function (f) { for (var k = 0; k < 3; k++) if (isFinite(f.res[k])) { sr += f.res[k] * f.res[k]; so += f.obs[k] * f.obs[k]; } });
-    return { filas: filas, rms: [rms(0), rms(1), rms(2)], vr: so > 0 ? 1 - sr / so : NaN };
+    return { filas: filas, rms: [rms(0), rms(1), rms(2)], cuentas: cuentas, vr: so > 0 ? 1 - sr / so : NaN };
   }
 
   /* Inversión lineal por mínimos cuadrados ponderados de las componentes de
@@ -139,6 +171,10 @@
     var P = origen(fallas);
     var filasG = [], d = [];
     var base = fallasKm(fallas, P);
+    // La apertura permanece fija. Su señal es el término independiente.
+    var fija = enPuntos(fallas.map(function (f) {
+      return Object.assign({}, f, { slip: 0 });
+    }), obs.map(function (o) { return [o.lon, o.lat]; }), nu);
     var verdes = [];   // verdes[j][i] = [ue, un, uz] por unidad de U1 (j par) o U2 (j impar)
     for (var j = 0; j < nf; j++) {
       for (var t = 0; t < 2; t++) {
@@ -154,44 +190,78 @@
         s = s > piso ? s : piso;
         var fila = [];
         for (var c = 0; c < cols; c++) fila.push(verdes[c][i][k] / s);
-        filasG.push(fila); d.push([o.e, o.n, o.u][k] / s);
+        filasG.push(fila); d.push(([o.e, o.n, o.u][k] - fija[i][k]) / s);
       }
     });
     if (filasG.length < cols) return { error: "Hacen falta más observaciones que incógnitas." };
-    // Ecuaciones normales GᵀG m = Gᵀd
-    var A = [], b = [];
-    for (var p = 0; p < cols; p++) {
-      A.push(new Array(cols).fill(0)); b.push(0);
-      for (var r = 0; r < filasG.length; r++) b[p] += filasG[r][p] * d[r];
-      for (var q = 0; q < cols; q++) for (r = 0; r < filasG.length; r++) A[p][q] += filasG[r][p] * filasG[r][q];
+    if (!d.every(Number.isFinite) || filasG.some(function (r) { return !r.every(Number.isFinite); })) {
+      return { error: "Hay datos o predicciones indefinidos. Revisa las estaciones sobre la traza." };
     }
-    var inv = invertirMatriz(A);
-    if (!inv) return { error: "El sistema es singular: las estaciones no resuelven el deslizamiento de estas fallas." };
-    var m = inv.map(function (fila) { return fila.reduce(function (s, v, k) { return s + v * b[k]; }, 0); });
+    var ajuste = resolverQR(filasG, d);
+    if (!ajuste) return { error: "Las estaciones no distinguen las componentes de las fallas con suficiente estabilidad. Revisa segmentos coincidentes y cobertura." };
+    var m = ajuste.m;
     var chi2 = 0;
     filasG.forEach(function (fila, r) { var pr = fila.reduce(function (s, v, k) { return s + v * m[k]; }, 0); chi2 += Math.pow(pr - d[r], 2); });
     var res = fallas.map(function (f, j) {
       var u1 = m[2 * j], u2 = m[2 * j + 1];
       return Object.assign({}, f, { slip: Math.hypot(u1, u2), rake: Math.atan2(u2, u1) * 180 / Math.PI,
-        sigma: [Math.sqrt(inv[2 * j][2 * j]), Math.sqrt(inv[2 * j + 1][2 * j + 1])] });
+        sigma: ajuste.sigma.slice(2 * j, 2 * j + 2) });
     });
-    return { fallas: res, chi2: chi2, n: filasG.length, k: cols };
-  }
-  function invertirMatriz(A) {
-    var n = A.length, M = A.map(function (f, i) { return f.concat(new Array(n).fill(0).map(function (_, j) { return i === j ? 1 : 0; })); });
-    for (var c = 0; c < n; c++) {
-      var piv = c;
-      for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-      if (Math.abs(M[piv][c]) < 1e-14 * (Math.abs(M[c][c]) + 1e-300) || M[piv][c] === 0) return null;
-      var t = M[c]; M[c] = M[piv]; M[piv] = t;
-      var v = M[c][c];
-      for (var k = 0; k < 2 * n; k++) M[c][k] /= v;
-      for (r = 0; r < n; r++) if (r !== c) {
-        var fct = M[r][c];
-        if (fct) for (k = 0; k < 2 * n; k++) M[r][k] -= fct * M[c][k];
-      }
+    if (!Number.isFinite(chi2) || !m.concat(ajuste.sigma).every(Number.isFinite)) {
+      return { error: "El ajuste no produjo una solución finita." };
     }
-    return M.map(function (f) { return f.slice(n); });
+    return { fallas: res, chi2: chi2, n: filasG.length, k: cols, razonPivotes: ajuste.razon };
+  }
+
+  // QR de Householder con pivoteo de columnas. La razón de diagonales
+  // es un filtro de sensibilidad, no el número de condición espectral.
+  function resolverQR(G, d) {
+    var A = G.map(function (fila) { return fila.slice(); }), b = d.slice();
+    var n = A.length, p = A[0].length, orden = [], i, j, k;
+    for (j = 0; j < p; j++) orden.push(j);
+    for (k = 0; k < p; k++) {
+      var max = 0, piv = k;
+      for (j = k; j < p; j++) {
+        var norma = 0;
+        for (i = k; i < n; i++) norma = Math.hypot(norma, A[i][j]);
+        if (norma > max) { max = norma; piv = j; }
+      }
+      if (!Number.isFinite(max) || !max || (k && max <= 1e-4 * Math.abs(A[0][0]))) return null;
+      for (i = 0; i < n; i++) {
+        var tmp = A[i][piv]; A[i][piv] = A[i][k]; A[i][k] = tmp;
+      }
+      tmp = orden[piv]; orden[piv] = orden[k]; orden[k] = tmp;
+      var v = [], signo = A[k][k] < 0 ? -1 : 1;
+      for (i = k; i < n; i++) v[i] = A[i][k] / max;
+      v[k] += signo;
+      var beta = signo / v[k];
+      for (j = k + 1; j <= p; j++) {
+        var prod = 0;
+        for (i = k; i < n; i++) prod += v[i] * (j === p ? b[i] : A[i][j]);
+        for (i = k; i < n; i++) {
+          if (j === p) b[i] -= beta * prod * v[i];
+          else A[i][j] -= beta * prod * v[i];
+        }
+      }
+      A[k][k] = -signo * max;
+    }
+    function resolver(y) {
+      var x = [];
+      for (var r = p - 1; r >= 0; r--) {
+        var z = y[r];
+        for (var c = r + 1; c < p; c++) z -= A[r][c] * x[orden[c]];
+        x[orden[r]] = z / A[r][r];
+      }
+      return x;
+    }
+    // Desviaciones formales por normas de filas de R⁻¹, en orden original.
+    var sigma = new Array(p).fill(0);
+    for (j = 0; j < p; j++) {
+      var e = new Array(p).fill(0); e[j] = 1;
+      var col = resolver(e);
+      for (i = 0; i < p; i++) sigma[i] = Math.hypot(sigma[i], col[i]);
+    }
+    return { m: resolver(b), sigma: sigma, razon: Math.abs(A[p - 1][p - 1] / A[0][0]) };
   }
 
   /* Lee observaciones GNSS de texto CSV o separado por espacios:
@@ -201,21 +271,101 @@
     texto.split(/\r?\n/).forEach(function (lin, i) {
       var l = lin.trim();
       if (!l || l[0] === "#") return;
-      var c = l.split(/[,;\t ]+/);
-      if (c.length < 5) { errores.push(i + 1); return; }
-      var v = c.slice(1).map(function (x) { return parseFloat(x); });
-      if (!isFinite(v[0]) || !isFinite(v[1]) || !isFinite(v[2]) || !isFinite(v[3])) {
-        if (i === 0) return;           // encabezado
+      // Con «;», tabulador o espacios la coma es decimal; solo separa columnas si no hay otro separador.
+      var porEspacios = l.split(/\s+/), decimal = /^[+-]?\d+,\d+$/;
+      var sep = l.includes(";") ? ";" : l.includes("\t") ? "\t" : !l.includes(",") ||
+        (porEspacios.length >= 5 && porEspacios.slice(1).some(function (x) { return decimal.test(x); })) ? /\s+/ : ",";
+      var c = l.split(sep).map(function (x) { x = x.trim(); return sep !== "," && decimal.test(x) ? x.replace(",", ".") : x; });
+      if (!obs.length && /^(lon|longitud|longitude)$/i.test(c[1]) && /^(lat|latitud|latitude)$/i.test(c[2])) return;
+      function valor(x) {
+        return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(x) ? Number(x) : NaN;
+      }
+      var v = c.slice(1).map(valor);
+      if (!c[0] || c.length < 5 || c.length > 9 || !v.slice(0, 4).every(Number.isFinite) ||
+          Math.abs(v[0]) > 180 || Math.abs(v[1]) > 90 ||
+          c.slice(5).some(function (x, j) {
+            if (/^(?:x|na|nan)?$/i.test(x)) return false;
+            return !Number.isFinite(v[j + 4]) || (j > 0 && v[j + 4] <= 0);
+          })) {
         errores.push(i + 1); return;
       }
-      obs.push({ id: c[0], lon: v[0], lat: v[1], e: v[2] * k, n: v[3] * k, u: isFinite(v[4]) ? v[4] * k : NaN,
-                 se: isFinite(v[5]) ? v[5] * k : NaN, sn: isFinite(v[6]) ? v[6] * k : NaN, su: isFinite(v[7]) ? v[7] * k : NaN });
+      obs.push({ id: c[0], lon: v[0], lat: v[1], e: v[2] * k, n: v[3] * k,
+                 u: v[4] * k, se: v[5] * k, sn: v[6] * k, su: v[7] * k });
     });
     return { obs: obs, errores: errores };
   }
 
-  var api = { fallasKm: fallasKm, origen: origen, enPuntos: enPuntos, malla: malla, componente: componente,
-    extension: extension, perfil: perfil, comparar: comparar, invertir: invertir, leerGNSS: leerGNSS, mercY: mercY, mercLat: mercLat };
+  function propuestaGem(ft, actual) {
+    var p = ft.properties, cs = ft.geometry.coordinates;
+    var a = cs[0], b = cs[cs.length - 1], rd = G.rumboDistancia(a[0], a[1], b[0], b[1]);
+    var rosa = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ");
+    var dir = rosa.indexOf(String(p.dip_dir).toUpperCase());
+    var invertir = dir >= 0 && (dir * 22.5 - rd.az + 360) % 360 > 180;
+    function preferido(valor) {
+      var t = String(valor).replace(/^\s*\(/, "").split(",")[0].replace(/\)$/, "").trim();
+      return t ? Number(t) : NaN;
+    }
+    var buz = preferido(p.average_dip), z0 = preferido(p.upper_seis_depth), z1 = preferido(p.lower_seis_depth);
+    var x = Object.assign({}, actual, {
+      lon: G.deltaLon(a[0] + G.deltaLon(b[0], a[0]) / 2, 0), lat: (a[1] + b[1]) / 2,
+      rumbo: (rd.az + (invertir ? 180 : 0)) % 360, L: rd.d,
+      nombre: p._nombre || p.name || p.catalog_id || "Traza GEM"
+    });
+    var fuentes = { buz: "heredado", ztop: "heredado", W: "heredado" };
+    if (buz > 0 && buz <= 90) { x.buz = buz; fuentes.buz = "GEM"; }
+    if (Number.isFinite(z0) && z0 >= 0) {
+      x.ztop = z0; fuentes.ztop = "GEM";
+      if (Number.isFinite(z1) && z1 > z0) {
+        x.W = (z1 - z0) / O.inclinacion(x.buz).sd;
+        fuentes.W = "derivado";
+      }
+    }
+    return { falla: x, fuentes: fuentes, invertida: invertir, direccion: dir >= 0 ? rosa[dir] : null };
+  }
+
+  // Solo parámetros físicos. Los archivos exportados no contienen observaciones.
+  function metadatos(fallas, nu, mu, sat, malla, perfil) {
+    var P = origen(fallas);
+    return {
+      esquema: "okada-deformacion/1", modelo: "Okada 1985, superficie", nu: nu, mu_GPa: mu,
+      proyeccion: { metodo: "WGS84 local, radios M y N en el origen", lon0: P.lon0, lat0: P.lat0 },
+      unidades: "lon, lat, rumbo, buz y rake en grados. L, W y ztop en km. slip, apertura y ENU en m.",
+      referencia: "Centro del borde superior. Profundidad positiva hacia abajo. Buzamiento a la derecha.",
+      radar: { rumbo_deg: sat.rumbo, incidencia_deg: sat.inc, lambda_m: sat.lambda / 100,
+        mirada: "derecha", signo_LOS: "positivo hacia el sensor", fase: "2 LOS / lambda, módulo 1 ciclo" },
+      mascara: "1 si un vecino ortogonal difiere más de lambda/4 en LOS. Perfil con vecinos a lo largo de AB. Vacío en traza.",
+      malla: malla, perfil: perfil,
+      fallas: fallas.map(function (x) {
+        return { lon: x.lon, lat: x.lat, ztop: x.ztop, rumbo: x.rumbo, buz: x.buz, L: x.L, W: x.W,
+          rake: x.rake, slip: x.slip, apertura: x.apertura || 0, origen: x.origen || "manual" };
+      })
+    };
+  }
+
+  function geojson(fallas, meta) {
+    var P = origen(fallas);
+    return { type: "FeatureCollection", metadatos: meta, features: fallasKm(fallas, P).map(function (k, i) {
+      var esquinas = O.esquinas(k), vertical = O.inclinacion(k.buz).cd === 0;
+      var c = esquinas.map(function (q) {
+        var g = P.aGeo(q.e, q.n);
+        return [g[0], g[1], -q.z * 1000];
+      });
+      var x = fallas[i];
+      if (c.some(function (q) { return Math.abs(q[0]) > 180 || Math.abs(q[1]) > 90; })) {
+        throw new RangeError("La huella sale del dominio geográfico. Divide los segmentos en el antimeridiano antes de exportar.");
+      }
+      return { type: "Feature",
+        geometry: vertical ? { type: "LineString", coordinates: c.slice(0, 2) } :
+          { type: "Polygon", coordinates: [[c[0], c[3], c[2], c[1], c[0]]] },
+        properties: { nombre: x.nombre || "Segmento " + (i + 1), rumbo: k.rumbo, buzamiento: k.buz,
+          rake: k.rake, largo_km: k.L, ancho_km: k.W, prof_techo_km: k.ztop, prof_base_km: esquinas[2].z,
+          deslizamiento_m: k.slip, apertura_m: k.apertura, origen: x.origen || "manual",
+          nota: "Z en metros respecto a la superficie plana del modelo. En vertical la línea representa el borde superior." } };
+    }) };
+  }
+
+  var api = { propuestaGem: propuestaGem, metadatos: metadatos, geojson: geojson, fallasKm: fallasKm, origen: origen, enPuntos: enPuntos, malla: malla, componente: componente,
+    muestreoFase: muestreoFase, extension: extension, perfil: perfil, comparar: comparar, invertir: invertir, leerGNSS: leerGNSS, mercY: mercY, mercLat: mercLat };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MODELO = api;
 })(this);
