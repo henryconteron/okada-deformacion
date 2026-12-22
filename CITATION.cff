@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Si usas esta herramienta, cítala con estos datos."
+type: software
+title: "Deformación cosísmica (Okada)"
+authors:
+  - family-names: Conteron
+    given-names: Henry
+url: "https://henryconteron.github.io/okada-deformacion/"
+repository-code: "https://github.com/henryconteron/okada-deformacion"
+license: MIT
+abstract: "Modelador de deformación cosísmica con Okada (1985): dibuja una falla rectangular, dale deslizamiento o magnitud y ve cuánto se mueve el terreno en mapa, perfil, línea de vista InSAR y comparado con GNSS. Validado con la tabla 2 de Okada y con el sismo de Pedernales 2016."
+keywords:
+  - "tectónica"
+  - "deformación cosísmica"
+  - "Okada"
+  - "InSAR"
+  - "GNSS"
