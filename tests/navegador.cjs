@@ -58,7 +58,8 @@ async function ensayo(browser,url,modo) {
     const lista=await page.evaluate(()=>!!document.querySelector("#r-cifras").textContent);
     verificar("arranque y resultados",lista && !errores.length);
     if (!lista || errores.length) { console.log("Excepciones",errores); return; }
-    await page.waitForFunction(()=>document.querySelector("#g-texto").value.includes("PEEC"));
+    await page.click("[data-hacer=ejemplo]"); await page.click("[data-hacer=completo]");
+    await page.waitForFunction(()=>document.querySelector("#g-texto").value.includes("PEEC")); await page.waitForTimeout(600);
     if (modo==="red") await page.waitForLoadState("networkidle",{timeout:18000}).catch(()=>{});
     const estado=await page.evaluate(()=>({
       capa:!!document.querySelector(".img-deformacion"),
@@ -103,7 +104,7 @@ async function ensayo(browser,url,modo) {
       verificar("una imagen por edición",mediciones.datos.every(d=>d.renders.every(x=>x===1)));
       verificar("sin rasterizar al ocultar flechas",mediciones.flechas===0);
     }
-    await page.click("[data-panel=gnss]");
+    await page.click(".pestanas [data-panel=gnss]");
     verificar("comparación GNSS", (await page.innerText("#g-cifras")).includes("84 %"));
     if (modo==="sin-biblioteca") {
       await page.click("#g-invertir");
@@ -114,9 +115,9 @@ async function ensayo(browser,url,modo) {
       verificar("CSV sin mapa",archivo.suggestedFilename()==="malla-okada.csv" && !(await archivo.failure()));
       await archivo.delete();
     }
-    await page.click("[data-panel=perfil]");
+    await page.click(".pestanas [data-panel=perfil]");
     verificar("perfil",await page.locator("#g-perfil svg").count()===1);
-    await page.click("[data-panel=metodologia]");
+    await page.click(".pestanas [data-panel=metodologia]");
     verificar("ecuaciones",await page.locator(".katex").count()>0);
     verificar("sin excepciones",!errores.length);
   } finally { await page.close(); }

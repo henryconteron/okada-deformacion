@@ -4,6 +4,12 @@ Herramienta web para calcular cuánto se mueve la superficie del terreno con un 
 
 Página: https://henryconteron.github.io/okada-deformacion/
 
+## Fichas e informe
+
+El inicio tiene cinco fichas: la falla, el movimiento, el terreno, el corte y el GPS. Cada una hace una pregunta y responde al momento, con un dibujo que sale del cálculo de Okada (1985). La falla empieza con valores redondos de partida; el informe dice cuáles no cambiaste. **Más detalle** abre la misma parte en las secciones completas, que siguen el mismo orden y colores, y **Menos detalle** regresa.
+
+El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como texto. El nombre del estudio, el sitio, el autor y las notas se guardan en el navegador y no van en los enlaces.
+
 ## Qué hace
 
 - Desplazamiento de la superficie de un semiespacio elástico homogéneo por deslizamiento uniforme en fallas rectangulares, con las ecuaciones de Okada (1985). Rumbo, buzamiento, apertura y varios segmentos.
@@ -42,12 +48,15 @@ js/okada.js                        ecuaciones de Okada (1985)
 js/geo.js                          proyección local
 js/modelo.js                       malla, perfil, GNSS e inversión
 js/app.js                          interfaz y mapa
+js/fichas.js                       preguntas, dibujos e informe
+js/marco.js                        inicio, fichas e informe: piezas comunes con mis otras herramientas
 js/graficos.js, js/colores.js      gráficos SVG y escalas de color
-js/metodologia.js                  pestaña de metodología
+js/metodologia.js                  metodología
 data/pedernales_gnss_bejar2018.json  GNSS de Pedernales 2016
 data/fallas_gem_ecuador.geojson    fallas GEM recortadas al Ecuador
 vendor/katex/                      KaTeX para las ecuaciones (MIT)
 tests/                             pruebas
+vendor/letras/                     Fredoka y Nunito Sans (SIL OFL 1.1)
 ```
 
 ## Datos y licencias
@@ -56,6 +65,7 @@ tests/                             pruebas
 - `data/pedernales_gnss_bejar2018.json`: tabla 1 de Béjar-Pizarro et al. (2018), *Remote Sensing* 10(6), 899, doi:10.3390/rs10060899, bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Transcripción a JSON sin cambios numéricos.
 - `data/fallas_gem_ecuador.geojson`: GEM Global Active Faults Database (Styron y Pagani, 2020), bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), no bajo la licencia MIT.
 - Mapas base de OpenStreetMap, OpenTopoMap y Esri, con sus atribuciones en el mapa. Leaflet 1.9.4 se distribuye localmente con [licencia BSD-2-Clause](vendor/leaflet/LICENSE). El navegador verifica la integridad del JS y CSS. No requiere un CDN para iniciar el cálculo.
+- Las letras Fredoka y Nunito Sans van en `vendor/letras/` con su licencia SIL OFL 1.1.
 
 ## Dependencias y operación sin conexión externa
 
@@ -102,4 +112,4 @@ Estos archivos y el enlace incluyen ubicaciones del modelo. Las observaciones GN
 
 ## Citar y cambios
 
-Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre pestañas, fichas e informe. Los `.js` y `.css` se piden con `?v=` y una huella de su contenido: después de cambiarlos, `node tests/version.cjs --poner` (necesita Node 22, sin instalar nada más).

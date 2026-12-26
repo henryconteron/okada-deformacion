@@ -3,32 +3,25 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Modelador de deformación cosísmica con Okada (1985): dibuja una falla rectangular, dale deslizamiento o magnitud y ve cuánto se mueve el terreno en mapa, perfil, línea de vista InSAR y comparado con GNSS. Validado con la tabla 2 de Okada y con el sismo de Pedernales 2016.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e2b8f2'/%3E%3Cpath d='M0 34c14 0 20-14 32-14s18 14 32 14v16q0 14-14 14H14Q0 64 0 50Z' fill='%235fae4b'/%3E%3Cpath d='M0 42c14 0 20-14 32-14s18 14 32 14v8q0 14-14 14H14Q0 64 0 50Z' fill='%23c98f6a'/%3E%3Cpath d='M22 62L42 26' stroke='%23e0452f' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>Deformación cosísmica (Okada)</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilo.css?v=4829979d">
 </head>
-<body>
+<body data-vista="inicio">
   <header class="cabecera">
     <div class="contenedor cab-fila">
-      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
-        <rect class="l-c3" x="0" y="34" width="64" height="14"/>
-        <path class="l-c2" d="M0 26 C 16 26, 22 18, 32 18 C 42 18, 48 30, 64 30 V34 H0 Z"/>
-        <path class="l-falla" d="M22 46 L38 22" fill="none"/>
-        <path class="l-falla" d="M6 12 l6 -4 M20 9 l6 -4 M34 9 l6 -2 M48 12 l6 1" fill="none"/>
-      </svg>
-      <div class="cab-texto">
-        <h1>Deformación cosísmica</h1>
-        <p class="sub">Dibujas una falla, le das deslizamiento o magnitud y ves cuánto se levanta, se hunde y se desplaza el terreno, con las ecuaciones de Okada (1985) para un semiespacio elástico.</p>
-      </div>
+      <h1>Deformación por falla</h1>
       <details class="menu-informe">
-        <summary>Compartir y datos</summary>
+        <summary>Guardar</summary>
         <div class="menu">
-          <button id="i-enlace" type="button">Copiar modelo sin datos GNSS</button>
-          <button id="i-csv" type="button">Descargar la malla (CSV)</button>
-          <button id="i-geojson" type="button">Descargar fallas y parámetros (GeoJSON)</button>
-          <button id="i-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
+          <button id="i-enlace" type="button">Copiar enlace, sin datos GNSS</button>
+          <button id="i-csv" type="button">Malla de desplazamientos (CSV)</button>
+          <button id="i-geojson" type="button">Fallas y parámetros (GeoJSON)</button>
+          <button id="i-borrar" type="button" class="peligro">Borrar datos</button>
           <p class="menu-nota" id="i-almacen">El modelo y las observaciones se guardan en este navegador. El enlace incluye las fallas y el perfil, sin estaciones GNSS.</p>
         </div>
       </details>
@@ -36,24 +29,26 @@
     <div class="contenedor"><p class="nota-estado oculta" id="i-nota" aria-live="polite"></p></div>
   </header>
 
-  <nav class="pestanas" role="tablist" aria-label="Secciones">
+  <nav class="pestanas" role="tablist" aria-label="Secciones completas">
     <div class="contenedor">
-      <button role="tab" id="tab-modelo" aria-controls="modelo" tabindex="0" data-panel="modelo" class="activa" aria-selected="true">Modelo</button>
-      <button role="tab" id="tab-perfil" aria-controls="perfil" tabindex="-1" data-panel="perfil" aria-selected="false">Perfil</button>
-      <button role="tab" id="tab-gnss" aria-controls="gnss" tabindex="-1" data-panel="gnss" aria-selected="false">Comparar con GNSS</button>
-      <button role="tab" id="tab-metodologia" aria-controls="metodologia" tabindex="-1" data-panel="metodologia" aria-selected="false">Metodología</button>
+      <button role="tab" id="tab-falla" aria-controls="falla" data-panel="falla" class="activa" aria-selected="true">La falla</button>
+      <button role="tab" id="tab-movimiento" aria-controls="movimiento" data-panel="movimiento" aria-selected="false">El movimiento</button>
+      <button role="tab" id="tab-terreno" aria-controls="terreno" data-panel="terreno" aria-selected="false">El terreno</button>
+      <button role="tab" id="tab-perfil" aria-controls="perfil" data-panel="perfil" aria-selected="false">El corte</button>
+      <button role="tab" id="tab-gnss" aria-controls="gnss" data-panel="gnss" aria-selected="false">El GPS</button>
+      <button role="tab" id="tab-metodologia" aria-controls="metodologia" data-panel="metodologia" aria-selected="false">Cómo se calcula</button>
     </div>
   </nav>
 
   <main class="contenedor">
 
-    <!-- ================= MODELO ================= -->
-    <section id="modelo" tabindex="0" aria-labelledby="tab-modelo" class="panel activo" role="tabpanel">
+    <!-- ================= LA FALLA ================= -->
+    <section id="falla" tabindex="0" aria-labelledby="tab-falla" class="panel activo" role="tabpanel">
       <div class="dos-col">
-        <div class="col-datos">
+        <div class="col-datos" id="c-falla">
           <div class="tarjeta">
             <div class="tit-tarjeta">
-              <h2>Falla</h2>
+              <h2>Segmentos</h2>
               <label class="campo">Ejemplo
                 <select id="x-ejemplo">
                   <option value="">Elegir…</option>
@@ -91,8 +86,29 @@
             </div>
             <p class="nota" id="f-geo-nota"></p>
             <p class="nota" id="f-origen"></p>
+          </div>
+          <div class="tarjeta" id="f-comun"><div id="f-avisos"></div><p id="f-error" role="alert"></p></div>
+        </div>
+        <div class="col-res con-res" id="r-falla">
+          <div class="tarjeta" id="t-mapa">
+            <p class="aviso" id="m-estado" role="status" hidden></p>
+            <p class="aviso" id="m-gem" role="status" hidden></p>
+            <p class="aviso" id="m-fase" role="status" hidden></p>
+            <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de deformación"></div></div>
+            <div class="mapa-barra">
+              <p class="nota" id="m-nota">Toca el mapa para ver el desplazamiento en ese punto.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-            <h3>Deslizamiento</h3>
+    <!-- ================= EL MOVIMIENTO ================= -->
+    <section id="movimiento" tabindex="0" aria-labelledby="tab-movimiento" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos" id="c-movimiento">
+          <div class="tarjeta">
+            <h2>Deslizamiento</h2>
             <div class="rejilla-entradas">
               <label class="campo">Rake (90 inversa, −90 normal, 0 sinestral, 180 dextral)
                 <span class="con-unidad" data-u="°"><input type="number" id="f-rake" min="-180" max="180" step="1"></span></label>
@@ -105,10 +121,6 @@
               <label class="campo">Apertura (tensional)
                 <span class="con-unidad" data-u="m"><input type="number" id="f-ap" min="-50" max="50" step="0.1"></span></label>
             </div>
-            <div class="cifras" id="f-cifras"></div>
-            <div id="f-avisos"></div>
-            <p id="f-error" role="alert"></p>
-
             <details class="desplegable" id="o-medio">
               <summary>Medio elástico</summary>
               <div class="rejilla-entradas">
@@ -120,9 +132,19 @@
               <p class="nota">El desplazamiento depende solo de ν. El módulo de corte solo entra al convertir entre deslizamiento y momento sísmico, M<sub>0</sub> = μ·L·W·D.</p>
             </details>
           </div>
+        </div>
+        <div class="col-res con-res">
+          <div class="tarjeta"><h2>Lo que resulta en este segmento</h2><div class="cifras" id="f-cifras"></div></div>
+        </div>
+      </div>
+    </section>
 
+    <!-- ================= EL TERRENO ================= -->
+    <section id="terreno" tabindex="0" aria-labelledby="tab-terreno" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
           <div class="tarjeta">
-            <div class="tit-tarjeta"><h2>Mapa</h2></div>
+            <div class="tit-tarjeta"><h2>Qué se ve</h2></div>
             <div class="rejilla-entradas">
               <label class="campo">Qué mostrar
                 <select id="v-comp">
@@ -160,24 +182,13 @@
               <p class="nota">Radar que mira a la derecha de la órbita. Positivo es acercamiento al satélite. Los valores de cada satélite son aproximados para el ecuador y el centro del barrido; la incidencia real cambia de un borde a otro de la imagen (29° a 46° en Sentinel-1 IW), así que conviene poner la de tu escena.</p>
             </div>
           </div>
-        </div>
-
-        <div class="col-res con-res">
-          <div class="tarjeta">
-            <p class="aviso" id="m-estado" role="status" hidden></p>
-            <p class="aviso" id="m-gem" role="status" hidden></p>
-            <p class="aviso" id="m-fase" role="status" hidden></p>
-            <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de deformación"></div></div>
-            <div class="mapa-barra">
-              <p class="nota" id="m-nota">Toca el mapa para ver el desplazamiento en ese punto.</p>
-            </div>
-          </div>
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Resultados</h2></div>
             <div class="cifras" id="r-cifras"></div>
             <div id="r-punto"></div>
           </div>
         </div>
+        <div class="col-res con-res" id="r-terreno"></div>
       </div>
     </section>
 
@@ -248,7 +259,7 @@
             <div class="cifras" id="g-cifras" aria-live="polite"></div>
             <div class="grafico-cont" id="g-dispersion"></div>
             <div class="tabla" id="g-tabla" tabindex="0" role="region" aria-label="Tabla de estaciones y residuos en milímetros"></div>
-            <p class="nota">En el mapa de la pestaña Modelo, las flechas negras son las observaciones y las rojas el modelo.</p>
+            <p class="nota">En el mapa de El terreno, las flechas negras son las observaciones y las rojas el modelo.</p>
           </div>
         </div>
       </div>
@@ -261,18 +272,20 @@
   </main>
 
   <footer class="contenedor pie-pagina">
-    <p>Código abierto bajo licencia MIT · <a href="https://github.com/henryconteron/okada-deformacion">Repositorio en GitHub</a> · Ver también la <a href="https://henryconteron.github.io/calculadora-paleosismica/">calculadora paleosísmica</a>, el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
+    <p>Código abierto bajo licencia MIT. <a href="https://github.com/henryconteron/okada-deformacion">Repositorio en GitHub</a>. Ver también la <a href="https://henryconteron.github.io/calculadora-paleosismica/">calculadora paleosísmica</a>, el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
     <p>Semiespacio elástico homogéneo con deslizamiento uniforme: un modelo de primer orden con fines académicos.</p>
   </footer>
 
   <script src="vendor/leaflet/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="js/okada.js"></script>
-  <script src="js/geo.js"></script>
-  <script src="js/modelo.js"></script>
-  <script src="js/colores.js"></script>
-  <script src="js/graficos.js"></script>
-  <script src="js/metodologia.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/okada.js?v=4829979d"></script>
+  <script src="js/geo.js?v=4829979d"></script>
+  <script src="js/modelo.js?v=4829979d"></script>
+  <script src="js/colores.js?v=4829979d"></script>
+  <script src="js/graficos.js?v=4829979d"></script>
+  <script src="js/metodologia.js?v=4829979d"></script>
+  <script src="js/marco.js?v=4829979d"></script>
+  <script src="js/app.js?v=4829979d"></script>
+  <script src="js/fichas.js?v=4829979d"></script>
 </body></html>

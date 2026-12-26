@@ -65,7 +65,7 @@
     "<p>En resumen, el código reproduce los parámetros de la fuente que obtuvieron los autores con modelos más completos (Tierra estratificada, deslizamiento variable) en lo que un rectángulo uniforme puede resolver: el momento y el rake.</p>",
 
     "<h3>7. Ajuste del deslizamiento con GNSS</h3>",
-    "<p>Con la geometría fija, el desplazamiento es lineal en " + i("U_1") + " y " + i("U_2") + " de cada segmento. La pestaña <b>Comparar con GNSS</b> mantiene fija la apertura. Su contribución " + i("a_k") + " se resta de cada observación " + i("d_k") + " antes de estimar las componentes de cizalla.</p>",
+    "<p>Con la geometría fija, el desplazamiento es lineal en " + i("U_1") + " y " + i("U_2") + " de cada segmento. <b>El GPS</b> mantiene fija la apertura. Su contribución " + i("a_k") + " se resta de cada observación " + i("d_k") + " antes de estimar las componentes de cizalla.</p>",
     ec("\\min_{\\mathbf{m}} \\sum_k \\left(\\frac{d_k-a_k-(\\mathbf{G}\\mathbf{m})_k}{\\sigma_k}\\right)^2"),
     "<p>Se usa QR de Householder con pivoteo de columnas. Si algún pivote en valor absoluto no supera 10⁻⁴ veces el primero, el ajuste se rechaza. La interfaz tampoco aplica soluciones con razón final inferior a 10⁻³, componentes no finitas o deslizamiento superior a 200 m. Son filtros preventivos de sensibilidad y rango de entrada. Incluso si el ajuste pasa, la geometría puede estar mal determinada.</p>",
     "<p>Se usa " + i("\\sigma_k") + " de al menos 5 mm en horizontal y 10 mm en vertical, porque las incertidumbres formales de las series GNSS suelen ser de décimas de milímetro y el error del modelo es mucho mayor. La reducción de varianza es " + i("1 - \\sum(d_k - \\hat d_k)^2/\\sum d_k^2") + ".</p>",
