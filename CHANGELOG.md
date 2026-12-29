@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - El informe deja de decir que el deslizamiento salió de ajustar el modelo cuando después lo cambias a mano o cambias la geometría o las medidas.
