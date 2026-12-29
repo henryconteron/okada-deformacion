@@ -100,13 +100,8 @@
 
   // ---------------------------------------------------------------- estado
   var S = inicial();
-  var sesionCompartida = false;
-  function guardar() {
-    // Abrir un enlace no debe reemplazar el trabajo local del destinatario.
-    if (sesionCompartida) { try { sessionStorage.setItem(CLAVE + "-sesion", JSON.stringify(modeloPublico(S))); } catch (e) { /* solo en memoria */ } return; }
-    try { localStorage.setItem(CLAVE, JSON.stringify(S)); }
-    catch (e) { nota("No se pudo guardar el estado en este navegador."); }
-  }
+  var soloMemoria = false;
+  function guardar() { if (!soloMemoria && !Marco.guardarEn(CLAVE, JSON.stringify(S))) nota("No se pudo guardar el estado en este navegador."); }
   function camposDe(obj, claves) {
     var copia = {};
     claves.forEach(function (k) { copia[k] = obj[k]; });
@@ -142,29 +137,18 @@
       (s.perfil === null || (s.perfil && puntoValido(s.perfil.A) && puntoValido(s.perfil.B) &&
        (G.deltaLon(s.perfil.A[0], s.perfil.B[0]) !== 0 || s.perfil.A[1] !== s.perfil.B[1])));
   }
+  // La versión anterior guardaba sola el caso de Pedernales: si sigue intacto, no es de la persona.
+  function pedernalesIntacto(g) { return g.v !== 2 && valido(g) && g.fallas.length === 1 && ["lon", "lat", "ztop", "rumbo", "buz", "L", "W", "rake", "slip"].every(function (k) { return g.fallas[0][k] === EJEMPLOS.pedernales.fallas[0][k]; }); }
   function cargar() {
-    var m = location.hash.match(/[#&]d=([^&]+)/);
-    if (m) {
-      try {
-        var s = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
-        if (!valido(s)) throw new Error();
-        S = Object.assign(inicial(), modeloPublico(s));
-        if (s.v !== 2) todoPuesto(S);
-        sesionCompartida = true;
-        if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + "#falla"); guardar();
-        $("i-almacen").textContent = "Modelo compartido sin observaciones. Los cambios de esta sesión no sustituyen tu modelo local. Copia otro enlace para conservarlos.";
-        return;
-      } catch (e) {
-        if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
-        nota("Enlace no válido. Se conserva el modelo local.");
-      }
-    }
-    // Un modelo que llegó por enlace sigue ahí al recargar, sin tocar el guardado.
-    try { var t = JSON.parse(sessionStorage.getItem(CLAVE + "-sesion") || "null"); if (t && valido(t)) { S = Object.assign(inicial(), modeloPublico(t)); sesionCompartida = true; $("i-almacen").textContent = "Modelo compartido sin observaciones. No sustituye tu modelo local."; return; } } catch (e) { /* sin sesión */ }
+    var enlace = Marco.sesion({
+      clave: CLAVE, ancla: "falla", leer: function (t) { var o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(t.split("&")[0]))))); return valido(o) ? o : null; },
+      propio: function (t) { var g = JSON.parse(t); if (!g || pedernalesIntacto(g)) return false; return !valido(g) || g.v !== 2 || !g.ej && (Object.keys(g.puesto || {}).length > 0 || !!String(g.gnss || "").trim()); }
+    });
+    if (enlace.malo) nota("El enlace no se pudo leer.");
+    if (enlace.datos) { S = Object.assign(inicial(), modeloPublico(enlace.datos)); if (enlace.datos.v !== 2) todoPuesto(S); guardar(); return; }
     try {
-      var g = JSON.parse(localStorage.getItem(CLAVE) || "null");
-      // La versión anterior guardaba sola el caso de Pedernales: si sigue intacto, no es de la persona.
-      if (g && g.v !== 2 && valido(g) && g.fallas.length === 1 && ["lon", "lat", "ztop", "rumbo", "buz", "L", "W", "rake", "slip"].every(function (k) { return g.fallas[0][k] === EJEMPLOS.pedernales.fallas[0][k]; })) return;
+      var g = JSON.parse(Marco.guardado(CLAVE) || "null");
+      if (g && pedernalesIntacto(g)) return;
       if (g && valido(g)) {
         S = Object.assign(inicial(), modeloPublico(g));
         S.gnss = typeof g.gnss === "string" ? g.gnss : "";
@@ -181,7 +165,7 @@
   }
   function todoPuesto(s) { s.puesto = {}; Object.keys(LIMITES).forEach(function (k) { s.puesto[k] = 1; }); }
   function protegerEstadoLocal() {
-    sesionCompartida = true;
+    soloMemoria = true;
     $("i-almacen").textContent = "No se pudo restaurar el estado local. Se conserva sin modificar hasta que borres los datos.";
     nota("No se pudo restaurar el modelo local. Esta sesión es temporal.");
   }
@@ -213,9 +197,7 @@
     $("g-texto").value = S.gnss;
     $("g-unidad").value = S.gnssUnidad;
     $("g-fuente").textContent = S.gnssFuente;
-    $("g-privacidad").textContent = sesionCompartida ?
-      "En esta sesión temporal las observaciones no se guardan. El enlace solo incluye el modelo." :
-      "Las observaciones se conservan en este navegador y quedan fuera del enlace compartido.";
+    $("g-privacidad").textContent = "Las observaciones se conservan en este navegador" + (Marco.temporal() ? ", solo en esta pestaña," : "") + " y quedan fuera del enlace compartido.";
   }
   function llenar() {
     var x = S.fallas[S.sel];
@@ -282,6 +264,7 @@
       }
       if (!leerFormulario()) return;
       if (c[2] === LIMITES) { S.puesto[c[1]] = 1; S.ej = ""; }
+      if (c[2] === LIMITES || c[1] === "nu") S.ajustado = false; // «ajustado» vale mientras nada de lo que entró en el ajuste cambie
       recalcular();
     });
   });
@@ -312,7 +295,7 @@
     if (!e) return;
     var c = JSON.parse(JSON.stringify(e));
     S.fallas = c.fallas; S.sel = 0; S.comp = c.comp; S.mu = c.mu || 30; S.perfil = null;
-    revisionGNSS++; S.ej = $("x-ejemplo").value; todoPuesto(S);
+    revisionGNSS++; S.ej = $("x-ejemplo").value; S.ajustado = false; todoPuesto(S);
     S.gnss = ""; S.gnssFuente = "";
     if (c.gnss) cargarPedernalesGNSS();
     $("x-ejemplo").value = "";
@@ -325,11 +308,11 @@
     var g = P.aGeo(Math.sin(r) * x.L, Math.cos(r) * x.L);
     if (!puntoValido(g)) { nota("El segmento saldría de la zona admitida."); return; }
     x.origen = "Segmento añadido al modelo"; x.lon = g[0]; x.lat = g[1]; x.nombre = "Segmento " + (S.fallas.length + 1);
-    S.fallas.push(x); S.sel = S.fallas.length - 1; llenar(); recalcular(true);
+    S.ej = ""; S.ajustado = false; S.fallas.push(x); S.sel = S.fallas.length - 1; llenar(); recalcular(true);
   });
   $("f-quitar").addEventListener("click", function () {
     if (S.fallas.length < 2) return;
-    S.fallas.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); llenar(); recalcular(true);
+    S.ej = ""; S.ajustado = false; S.fallas.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); llenar(); recalcular(true);
   });
 
   // ---------------------------------------------------------------- mapa
@@ -444,7 +427,7 @@
     if (rd.d < 0.05) { nota("Los dos puntos están demasiado cerca."); return; }
     var x = S.fallas[S.sel];
     x.origen = "Borde superior trazado en el mapa";
-    S.ej = ""; ["lon", "lat", "rumbo", "L"].forEach(function (k) { S.puesto[k] = 1; });
+    S.ej = ""; S.ajustado = false; ["lon", "lat", "rumbo", "L"].forEach(function (k) { S.puesto[k] = 1; });
     x.lon = G.deltaLon(a[0] + G.deltaLon(b[0], a[0]) / 2, 0); x.lat = (a[1] + b[1]) / 2; x.rumbo = +rd.az.toFixed(1); x.L = +rd.d.toFixed(2);
     llenar(); recalcular(true); return true;
   }
@@ -480,7 +463,7 @@
         nota("La geometría de esta traza queda fuera de los límites del formulario."); return;
       }
       x.origen = "GEM " + id + " · CC BY-SA 4.0 · " + descripcion.slice(0, 6).join(" · ");
-      S.fallas[indice] = x; S.ej = ""; ["lon", "lat", "rumbo", "L", "buz", "ztop", "W"].forEach(function (k) { S.puesto[k] = 1; });
+      S.fallas[indice] = x; S.ej = ""; S.ajustado = false; ["lon", "lat", "rumbo", "L", "buz", "ztop", "W"].forEach(function (k) { S.puesto[k] = 1; });
       mapa.closePopup(); llenar(); recalcular(true);
     });
     cont.appendChild(bt);
@@ -749,7 +732,7 @@
     var revision = ++revisionGNSS;
     function aplicar(d) {
       if (revision !== revisionGNSS) return;
-      $("g-inv").textContent = "";
+      $("g-inv").textContent = ""; S.ajustado = false;
       S.gnss = d.estaciones.map(function (s) { return s.join(" "); }).join("\n");
       S.gnssUnidad = "mm";
       S.gnssFuente = "Datos de la tabla 1 de " + d.fuente + " https://doi.org/" + d.doi + " (" + d.licencia + "). " + d.adaptacion + " " + d.urlLicencia;
@@ -762,7 +745,7 @@
   }
   $("g-ejemplo").addEventListener("click", function () { cargarPedernalesGNSS(); });
   function editarGNSS() {
-    revisionGNSS++;
+    revisionGNSS++; S.ajustado = false;
     S.gnss = $("g-texto").value; S.gnssFuente = "";
     $("g-fuente").textContent = ""; $("g-inv").textContent = "";
     $("g-cifras").textContent = ""; $("g-tabla").textContent = ""; $("g-dispersion").textContent = "";
@@ -779,7 +762,7 @@
   });
   $("g-vertical").addEventListener("change", function () { $("g-inv").textContent = ""; });
   $("g-unidad").addEventListener("change", function () {
-    revisionGNSS++; $("g-inv").textContent = "";
+    revisionGNSS++; $("g-inv").textContent = ""; S.ajustado = false;
     S.gnssUnidad = $("g-unidad").value; guardar(); compararGNSS(true);
   });
   $("g-comparar").addEventListener("click", function () { S.gnss = $("g-texto").value; guardar(); compararGNSS(false); });
@@ -901,10 +884,9 @@
     } catch (e) { nota(e.message); }
   });
   $("i-borrar").addEventListener("click", function () {
-    try { sessionStorage.removeItem(CLAVE + "-sesion"); } catch (e) { /* nada */ }
-    sesionCompartida = false; $("i-almacen").textContent = "Modelo guardado en este navegador.";
+    if (soloMemoria) { soloMemoria = false; $("i-almacen").textContent = "El modelo y las observaciones se guardan en este navegador."; }
     revisionGNSS++; S = inicial(); $("g-inv").textContent = "";
-    llenar(); recalcular(true); compararGNSS(true); try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ } Marco.borrar(); nota("Datos borrados.");
+    llenar(); recalcular(true); compararGNSS(true); Marco.guardarEn(CLAVE, null); Marco.borrar(); nota("Datos borrados.");
   });
 
   // ---------------------------------------------------------------- lo que usan las fichas y el informe

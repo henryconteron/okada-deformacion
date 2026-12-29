@@ -122,6 +122,31 @@ async function revisar(nombre, ancho, alto, movil) {
     if ((await evaluar("Marco.config().datos.map((k) => Marco.config().fichas[k].estado().hay).join()")) !== antes) fallos.push(nombre + ": la segunda visita no recupera los datos");
     if (!(await evaluar("document.querySelectorAll('.ficha').length"))) fallos.push(nombre + ": la segunda visita sale sin fichas");
   }
+  // Enlaces: no pisan el trabajo guardado, se abren aunque la página ya esté abierta y «atrás» devuelve lo propio.
+  if (nombre === "escritorio") {
+    const listo = async () => { await pausa(300); for (let i = 0; i < 200 && !(await evaluar("!!(document.readyState === 'complete' && window.Marco && Marco.config() && true)").catch(() => false)); i++) await pausa(100); await pausa(200); };
+    const lee = () => evaluar(`String(Deforma.falla().L)`), propio = "31", ajeno = "77", pon = (t) => evaluar(`Deforma.poner("L", +${JSON.stringify(t)}), 1`);
+    await evaluar("localStorage.clear(), sessionStorage.clear(), 1"); await abrirBase(); await listo();
+    await pon(ajeno); await listo();
+    const enlace = await evaluar(`(async () => { let u = ""; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (v) => { u = v; } } });
+      document.getElementById("i-enlace").click(); await new Promise((x) => setTimeout(x, 200)); return u; })()`);
+    await pon(propio); await listo();
+    const pasos = [await lee()], cual = (t) => (t === propio ? "propio" : t === ajeno ? "enlace" : "otro");
+    await evaluar(`location.href = ${JSON.stringify(enlace)}, 1`); await pausa(900); await listo(); pasos.push(await lee());
+    await evaluar("location.hash = '#informe', 1"); await listo(); pasos.push(await lee());
+    await evaluar("location.reload(), 1"); await pausa(900); await listo(); pasos.push(await lee());
+    await evaluar("history.go(-2), 1"); await pausa(900); await listo(); pasos.push(await lee());
+    const visto = pasos.map(cual).join();
+    if (visto !== "propio,enlace,enlace,enlace,propio") fallos.push("un enlace se mezcla con el trabajo guardado: " + visto);
+    for (const malo of ["#d=%E0%A4%A", "#d=bnVsbA==", "#%E0%A4%A", "#ficha-constructor"]) {
+      await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(100); await pedir("Page.navigate", { url: base + malo }, s); await pausa(500); await listo();
+      if ((await lee()) !== propio || !(await evaluar("document.querySelectorAll('.ficha').length"))) fallos.push("la dirección dañada " + malo + " impide abrir lo guardado");
+    }
+    // «Ajustado» deja de decirse cuando la persona cambia el deslizamiento a mano.
+    const ajustado = await evaluar(`(async () => { Deforma.ejemplo(); for (let i = 0; i < 60 && !Deforma.estado().gnss; i++) await new Promise((x) => setTimeout(x, 100)); Deforma.ajustar(); const a = Deforma.estado().ajustado; const s = document.getElementById("f-slip"); s.value = 1.5; s.dispatchEvent(new Event("input", { bubbles: true })); return a + "," + Deforma.estado().ajustado; })()`);
+    if (ajustado !== "true,false") fallos.push("un deslizamiento puesto a mano sigue saliendo como ajustado: " + ajustado);
+    await evaluar("localStorage.clear(), sessionStorage.clear(), 1");
+  }
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }

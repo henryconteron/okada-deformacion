@@ -7,7 +7,7 @@
   function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function unir(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + (/^h?i[^aeo]/i.test(l[l.length - 1]) ? " e " : " y ") + l[l.length - 1] : l.join(""); }
   function plural(n, uno, varios) { varios = varios || uno + "s"; return n + " " + (n === 1 ? uno : varios); }
-  function leer(t) { var s = String(t).trim().replace("−", "-"); if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, ""); s = s.replace(",", ".").replace(/\s/g, ""); return s !== "" && isFinite(+s) ? +s : NaN; }
+  function leer(t) { var s = String(t).trim().replace("−", "-"); if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, ""); s = s.replace(",", "."); return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s) && isFinite(+s) ? +s : NaN; }
   // Número corto: n cifras significativas, sin notación científica en lo cotidiano.
   function sig(x, n) {
     if (x === null || x === undefined || !isFinite(x)) return "—"; if (x === 0) return "0";
@@ -57,11 +57,49 @@
       "<input type='range' min='0' max='1000' step='any' value='" + pos.toFixed(1) + "' style='--p:" + (pos / 1000).toFixed(3) + "' aria-label='" + esc(c.et) + "' aria-valuetext='" + (hay ? t + " " + (c.u || "") : "sin poner") + "'></div>";
   }
 
+  // ---------------------------------------------------------------- lo guardado y los enlaces
+  /* Un enlace no pisa el trabajo guardado: si ya hay algo tuyo, se abre en una sesión aparte que vive solo en esta pestaña.
+     Cada entrada del historial lleva su marca, así «atrás», «adelante» y recargar devuelven lo que tocaba. */
+  var ses = "", reciente = false, ES_ENLACE = /[#&]d=/;
+  function guardado(clave) { try { return (ses ? sessionStorage : localStorage).getItem(clave + ses); } catch (e) { return null; } }
+  function guardarEn(clave, t) { try { var a = ses ? sessionStorage : localStorage; if (t === null) a.removeItem(clave + ses); else a.setItem(clave + ses, t); return true; } catch (e) { return false; } }
+  function marcar(url) { history.replaceState({ sesion: ses }, "", url); }
+  /* o: { clave, ancla, leer(texto): los datos del enlace o null, propio(texto guardado): si es trabajo de la persona }. */
+  function sesion(o) {
+    var m = /[#&]d=(.*)$/.exec(location.hash), r = { datos: null, malo: false }, h = history.state;
+    if (m) {
+      try { r.datos = o.leer(m[1]) || null; } catch (e) { r.datos = null; }
+      r.malo = !r.datos;
+      if (r.datos) { var g = guardado(o.clave), mio = false; try { mio = g !== null && o.propio(g); } catch (e) { mio = g !== null; } if (mio) { ses = "-enlace-" + Date.now(); reciente = true; } }
+      marcar(location.pathname + location.search + (r.datos ? "#" + o.ancla : ""));
+    } else { if (h && /^-enlace-\d+$/.test(h.sesion)) ses = h.sesion; marcar(); }
+    // Con la página ya abierta, tocar un enlace solo cambia el ancla. Hay que volver a cargar para leerlo.
+    window.addEventListener("hashchange", function () { if (ES_ENLACE.test(location.hash)) location.reload(); });
+    window.addEventListener("popstate", function () {
+      if (ES_ENLACE.test(location.hash)) return;
+      // Un ancla escrita en la dirección crea una entrada sin marca: sigue siendo la misma sesión.
+      if (!history.state || typeof history.state.sesion !== "string") marcar(); else if (history.state.sesion !== ses) location.reload();
+    });
+    return r;
+  }
+  function notaSesion() {
+    var men = document.querySelector(".menu-informe .menu"), n = men && men.querySelector(".menu-nota"); if (!n) return;
+    if (n.dataset.antes === undefined) n.dataset.antes = n.textContent;
+    n.textContent = ses ? "Estás viendo un enlace. Tu trabajo guardado sigue aparte y los cambios de aquí viven solo en esta pestaña." : n.dataset.antes;
+    var b = men.querySelector("[data-hacer='quedar']"); if (b) b.remove();
+    if (ses) men.querySelector("[data-hacer='pdf']").insertAdjacentHTML("afterend", "<button type='button' data-hacer='quedar'>Guardar como mío</button>");
+  }
+  function quedar() {
+    if (!ses || !window.confirm("Estos datos reemplazarán tu trabajo guardado. ¿Seguir?")) return;
+    try { [C.clave, C.clave + "-estudio"].forEach(function (k) { var t = sessionStorage.getItem(k + ses); if (t === null) localStorage.removeItem(k); else localStorage.setItem(k, t); }); } catch (e) { aviso("No se pudo guardar en este navegador."); return; }
+    ses = ""; marcar(); notaSesion(); aviso("Guardado. Ahora es tu trabajo en este navegador.");
+  }
+
   // ---------------------------------------------------------------- vistas y dirección
   function aviso(t) { var a = $("m-aviso"); a.textContent = t; a.hidden = !t; clearTimeout(a._t); if (t) a._t = setTimeout(function () { a.hidden = true; }, 4500); }
   function irA(cual, ancla, sinPaso) {
     var igual = vista === cual && cual !== "ficha"; vista = cual; document.body.dataset.vista = cual;
-    if (!sinPaso) { if (igual || location.hash === "#" + ancla) history.replaceState(history.state, "", "#" + ancla); else history.pushState(null, "", "#" + ancla); window.scrollTo(0, 0); }
+    if (!sinPaso) { if (igual || location.hash === "#" + ancla) history.replaceState(history.state, "", "#" + ancla); else history.pushState(history.state, "", "#" + ancla); window.scrollTo(0, 0); }
     if (cual === "inicio") inicio();
   }
   function esPanel(id) { return C.paneles.indexOf(id) >= 0; }
@@ -72,8 +110,9 @@
     avisoEjemplo();
   }
   function ruta() {
-    var h = decodeURIComponent(location.hash.slice(1)).split("?")[0]; if (C.antes && C.antes[h]) h = C.antes[h];
-    if (h.indexOf("ficha-") === 0 && C.fichas[h.slice(6)]) abrir(h.slice(6), true);
+    var h; try { h = decodeURIComponent(location.hash.slice(1)).split("?")[0]; } catch (e) { h = ""; }
+    if (C.antes && Object.hasOwn(C.antes, h)) h = C.antes[h];
+    if (h.indexOf("ficha-") === 0 && Object.hasOwn(C.fichas, h.slice(6))) abrir(h.slice(6), true);
     else if (h === "informe") informe(true);
     else if (esPanel(h)) C.abrirPanel(h, true);
     else irA("inicio", "inicio", true);
@@ -98,8 +137,8 @@
     b.innerHTML = con ? "<p>" + (C.datos.length > 1 ? "<b>" + n + " de " + C.datos.length + "</b> con datos" : "<b>" + esc(C.fichas[C.datos[0]].estado().texto) + "</b>") + "</p><button type='button' class='boton claro' data-hacer='informe'>Ver el informe</button>" : "<p>Tu informe se arma con lo que pongas.</p>";
   }
   function estudio() { var o = {}; C.estudio.forEach(function (z) { o[z[0]] = $("e-" + z[0]).value.trim(); }); return o; }
-  function guardarEstudio() { if (!guardar) return; try { var o = estudio(); if (Object.keys(o).some(function (k) { return o[k]; })) localStorage.setItem(C.clave + "-estudio", JSON.stringify(o)); else localStorage.removeItem(C.clave + "-estudio"); } catch (e) { /* sin almacenamiento */ } }
-  function borrar() { C.estudio.forEach(function (z) { $("e-" + z[0]).value = ""; }); try { localStorage.removeItem(C.clave + "-estudio"); } catch (e) { /* sin almacenamiento */ } if (vista !== "detalle") irA("inicio", "inicio"); refrescar(); }
+  function guardarEstudio() { if (!guardar) return; var o = estudio(); guardarEn(C.clave + "-estudio", Object.keys(o).some(function (k) { return o[k]; }) ? JSON.stringify(o) : null); }
+  function borrar() { C.estudio.forEach(function (z) { $("e-" + z[0]).value = ""; }); guardarEn(C.clave + "-estudio", null); if (vista !== "detalle") irA("inicio", "inicio"); refrescar(); }
 
   // ---------------------------------------------------------------- ficha abierta
   function abrir(k, sinPaso) {
@@ -143,7 +182,8 @@
       var t = ev.target, c = t.closest("[data-control]");
       if (t.type === "range" && c) {
         var z = C.controles[c.dataset.control], x = dePos(z, +t.value), o = c.querySelector(".f-num input"); t.style.setProperty("--p", (t.value / 1000).toFixed(3)); o.value = num(z, x); t.setAttribute("aria-valuetext", o.value + " " + (z.u || "")); c.classList.remove("sin");
-        if (!cuadro) cuadro = requestAnimationFrame(function () { cuadro = 0; z.poner(dePos(z, +t.value)); pintar(); });
+        // El valor se anota ya, para que el informe y lo guardado no queden un paso atrás. El dibujo espera al siguiente cuadro.
+        z.poner(x); if (!cuadro) cuadro = requestAnimationFrame(function () { cuadro = 0; pintar(); });
       } else if (t.dataset.pega) { clearTimeout(espera); espera = setTimeout(function () { hacer(t.dataset.pega, t.value, t); pintar(); }, 350); }
       else if (t.dataset.busca) { hacer(t.dataset.busca, t.value, t); }
     });
@@ -228,7 +268,7 @@
     // Cada sección completa lleva arriba el color y el nombre de su ficha, y el botón para regresar.
     C.orden.forEach(function (k) { var p = $(C.fichas[k].panel); if (!p || p.querySelector(".banda-m")) return; p.style.setProperty("--tono", C.color[k]); p.insertAdjacentHTML("afterbegin", "<div class='banda banda-m'><div><p class='banda-nombre'>" + C.fichas[k].nombre + "</p><p>" + (C.fichas[k].banda || "") + "</p></div><button type='button' class='boton' data-menos='" + k + "'>Menos detalle</button></div>"); });
     document.querySelectorAll(".pestanas [data-panel]").forEach(function (b) { var k = C.orden.filter(function (o) { return C.fichas[o].panel === b.dataset.panel; })[0]; b.style.setProperty("--t", k ? C.color[k] : "var(--panel)"); if (!k) b.style.setProperty("--tt", "var(--texto)"); });
-    try { var g = JSON.parse(localStorage.getItem(C.clave + "-estudio") || "null"); if (g) C.estudio.forEach(function (z) { if (typeof g[z[0]] === "string") $("e-" + z[0]).value = g[z[0]]; }); } catch (err) { /* sin almacenamiento */ }
+    try { var g = JSON.parse(guardado(C.clave + "-estudio") || "null"); if (g) C.estudio.forEach(function (z) { if (typeof g[z[0]] === "string") $("e-" + z[0]).value = g[z[0]]; }); } catch (err) { /* sin almacenamiento */ }
     $("m-estudio").addEventListener("input", guardarEstudio);
     $("m-fichas").addEventListener("click", function (ev) { var b = ev.target.closest("[data-ficha]"); if (b) abrir(b.dataset.ficha); });
     escuchar($("m-ficha"));
@@ -236,6 +276,7 @@
       var b = ev.target.closest("[data-hacer],[data-menos]"); if (!b) return; if (b.dataset.menos) return abrir(b.dataset.menos);
       var h = b.dataset.hacer;
       if (h === "inicio") irA("inicio", "inicio"); else if (h === "informe") informe(); else if (h === "pdf") imprimir(); else if (h === "completo") C.abrirPanel(C.paneles[0]); else if (h === "metodo") C.abrirPanel(C.metodo);
+      else if (h === "quedar") quedar();
       else if (h === "ejemplo") { C.ejemplo.abrir(); irA("inicio", "inicio"); }
       else if (h === "copiar") { var t = comoTexto(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { aviso("Informe copiado."); }, function () { window.prompt("Copia el informe:", t); }); }
     });
@@ -248,7 +289,7 @@
     window.addEventListener("afterprint", function () { if (antes === null) return; document.title = antes; antes = null; document.body.classList.remove("imprime"); if (vista === "informe") pintarInforme(); });
     // Lo que se desliza de lado también se puede recorrer con el teclado.
     var pend = 0; new MutationObserver(function () { if (!pend) pend = setTimeout(function () { pend = 0; document.querySelectorAll(".panel.activo .tabla, .panel.activo .ecuacion, .panel.activo .katex-display, .panel.activo .grafico-cont, .hoja .grafico-cont, .panel.activo .desliza").forEach(function (e) { if (e.scrollWidth > e.clientWidth + 1 && !e.hasAttribute("tabindex")) { e.tabIndex = 0; e.setAttribute("role", "region"); e.setAttribute("aria-label", "Se desliza de lado"); } }); }, 120); }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-    listo = true; ruta();
+    listo = true; ruta(); notaSesion(); if (reciente) aviso("Se abrió el enlace aparte. Tu trabajo guardado no cambia.");
   }
 
   // ---------------------------------------------------------------- dibujo: lo que comparten todas
@@ -271,6 +312,6 @@
     estrella: function (x, y, r, c) { var p = []; for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; p.push([x + k * Math.cos(a), y + k * Math.sin(a)]); } return D.forma(p, c || "#ffcf3f", D.borde(r * 0.24)); },
     pin: function (x, y, r) { return "<path d='M" + n1(x) + " " + n1(y) + "C" + n1(x - r * 0.5) + " " + n1(y - r * 0.9) + " " + n1(x - r) + " " + n1(y - r * 1.3) + " " + n1(x - r) + " " + n1(y - r * 2) + "A" + n1(r) + " " + n1(r) + " 0 1 1 " + n1(x + r) + " " + n1(y - r * 2) + "C" + n1(x + r) + " " + n1(y - r * 1.3) + " " + n1(x + r * 0.5) + " " + n1(y - r * 0.9) + " " + n1(x) + " " + n1(y) + "Z' fill='" + T + "' stroke='#fff' stroke-width='" + n1(r * 0.28) + "'/>" + D.circ(x, y - r * 2, r * 0.38, "#fff"); }
   };
-  root.Marco = { iniciar: iniciar, detalle: detalle, abrir: abrir, informe: informe, vista: function () { return vista; }, irA: irA, refrescar: refrescar, armar: armar, pintar: pintar, aviso: aviso, borrar: borrar, noGuardar: function (x) { guardar = !x; }, conComa: function () { coma = true; }, estudio: estudio, config: function () { return C; }, comoTexto: comoTexto, titulo: titulo, enInforme: function () { return vista === "informe" || papel > 0; },
+  root.Marco = { iniciar: iniciar, detalle: detalle, abrir: abrir, informe: informe, vista: function () { return vista; }, irA: irA, refrescar: refrescar, armar: armar, pintar: pintar, aviso: aviso, borrar: borrar, noGuardar: function (x) { guardar = !x; }, sesion: sesion, guardado: guardado, guardarEn: guardarEn, temporal: function () { return !!ses; }, conComa: function () { coma = true; }, estudio: estudio, config: function () { return C; }, comoTexto: comoTexto, titulo: titulo, enInforme: function () { return vista === "informe" || papel > 0; },
     $: $, esc: esc, unir: unir, plural: plural, leer: leer, sig: sig, chip: chip, chips: chips, opciones: opciones, filas: filas, accion: accion, campo: campo, texto: texto, lista: lista, pega: pega, archivo: archivo, alArchivo: alArchivo, dos: dos, pista: pista, et: et, piezas: piezas, pestanas: pestanas, control: control, tabla: tabla, dl: datosDl, figura: figura, caja: caja, referencias: referencias, D: D };
 })(window);

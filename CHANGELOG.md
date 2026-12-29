@@ -2,6 +2,16 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- El informe deja de decir que el deslizamiento salió de ajustar el modelo cuando después lo cambias a mano o cambias la geometría o las medidas.
+- Un modelo de ejemplo al que le agregas o quitas segmentos ya no sigue marcado como ejemplo.
+- «Borrar datos» en un enlace abierto aparte borra solo ese enlace, no tu modelo guardado.
+- Un enlace ya no pisa lo que tienes guardado: si hay trabajo tuyo, se abre aparte, solo en esa pestaña, y «Guardar como mío» lo deja como propio. Funciona también con la página ya abierta, y «atrás» y «adelante» devuelven lo que tocaba.
+- Una dirección dañada ya no impide abrir la página.
+- Un número escrito a medias en una ficha, como `1 2` o `0x10`, se rechaza en vez de leerse como otro.
+- El cálculo no cambia.
+
 ## 2026-12-25
 
 - Inicio con cinco fichas (la falla, el movimiento, el terreno, el corte y el GPS), cada una con un dibujo que sale del cálculo. Las secciones completas siguen el mismo orden y color.
