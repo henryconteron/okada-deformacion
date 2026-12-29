@@ -4,6 +4,7 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 
 ## Sin publicar
 
+- La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - El informe deja de decir que el deslizamiento salió de ajustar el modelo cuando después lo cambias a mano o cambias la geometría o las medidas.
 - Un modelo de ejemplo al que le agregas o quitas segmentos ya no sigue marcado como ejemplo.
 - «Borrar datos» en un enlace abierto aparte borra solo ese enlace, no tu modelo guardado.
