@@ -152,5 +152,21 @@ ok(gp.M0 > 4.5e20 && gp.M0 < 6.0e20, "Pedernales con geometría publicada: M0 " 
 ok(gp.rake > 115 && gp.rake < 128, "Pedernales con geometría publicada: rake " + gp.rake.toFixed(1) + "° (publicado 120–123°)");
 ok(PED.libre.rms_mm[0] < 5 && PED.libre.rms_mm[1] < 5, "Pedernales libre: RMS horizontal < 5 mm");
 
+// ---------------------------------------------------------------- 7. L'Aquila 2009
+// Falla publicada con deslizamiento uniforme (Serpelloni et al., 2012), sin ajustar nada, contra 28 estaciones de otro grupo (Biagi et al., 2011).
+(function () {
+  var A = require(path.join(__dirname, "laquila_2009.json")), q = A.falla, P = G.Proyeccion(q.lon_superficie, q.lat_superficie), xy = P.aKm(q.lon_superficie, q.lat_superficie);
+  // El punto publicado está en superficie: se baja por el plano hasta el borde superior de la ruptura.
+  var h = q.ztop / Math.tan(q.buz * Math.PI / 180), az = (q.rumbo + 90) * Math.PI / 180, c = P.aGeo(xy[0] + h * Math.sin(az), xy[1] + h * Math.cos(az));
+  var F = [{ lon: c[0], lat: c[1], ztop: q.ztop, rumbo: q.rumbo, buz: q.buz, L: q.L, W: q.W, rake: q.rake, slip: q.slip, apertura: 0 }];
+  var ob = A.estaciones.map(function (s) { return { id: s[0], lon: s[1], lat: s[2], e: s[3] / 1000, n: s[4] / 1000, u: s[5] === null ? NaN : s[5] / 1000, se: 0.005, sn: 0.005, su: 0.01 }; });
+  var r = MO.comparar(F, ob, 0.25), i = MO.invertir(F, ob, 0.25, true).fallas[0];
+  ok(ob.length === 28 && r.vr > 0.94, "L'Aquila: la falla publicada explica " + (100 * r.vr).toFixed(1) + " % de la varianza");
+  ok(r.rms[0] < 0.0035 && r.rms[1] < 0.0035 && r.rms[2] < 0.02, "L'Aquila: RMS " + r.rms.map(function (v) { return (1000 * v).toFixed(1); }).join(", ") + " mm");
+  cerca(i.slip, 0.602, 0.05, "L'Aquila: deslizamiento ajustado contra el publicado");
+  cerca(i.rake, -105, 1, "L'Aquila: rake ajustado contra el publicado");
+  cerca(O.mwDeM0(O.momento(F[0], 2.6e10)), 6.3, 0.02, "L'Aquila: Mw con 26 GPa");
+})();
+
 console.log((total - fallas) + " de " + total + " pruebas correctas.");
 process.exit(fallas ? 1 : 0);

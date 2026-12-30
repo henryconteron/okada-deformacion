@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- Segundo sismo de validación: L'Aquila, 2009 (Mw 6.3). La falla publicada explica 95 % de lo que midieron 28 estaciones, sin ajustar nada. Los cálculos no cambian.
+
 ## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.

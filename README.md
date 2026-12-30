@@ -27,12 +27,13 @@ La pestaña **Metodología** tiene todas las ecuaciones, la verificación y las 
 node tests/pruebas.js
 ```
 
-102 pruebas, entre ellas:
+107 pruebas, entre ellas:
 
 - Los 18 desplazamientos de la tabla 2 de Okada (1985), casos 2 y 3, en las cuatro cifras de la tabla, y sus 36 derivadas por diferencias finitas.
 - 1500 puntos de 60 fallas al azar comparados con DC3D (Okada, 1992; traducción en C de pyrocko) y con dislocaciones triangulares (Nikkhoo y Walter, 2015; librería cutde): máximos absolutos divididos por el máximo absoluto de DC3D de cada caso. Umbrales de la suite para DC3D inclinado, DC3D vertical y cutde de 10⁻⁶, 10⁻³ y 2 × 10⁻⁶ respectivamente. Valores medidos en las referencias guardadas de 1,271 × 10⁻⁷, 5,583 × 10⁻⁴ y 4,664 × 10⁻⁷. Los valores están en `tests/referencias.json` y se generan con `tests/generar_referencias.py` (necesita `pip install pyrocko cutde`).
 - Simetrías, superposición, salto a través de la traza (D·sen δ), decaimiento lejano, línea de vista, proyección, inversión con datos sintéticos y lectura de archivos GNSS.
 - El sismo de Pedernales 2016 con los 17 desplazamientos GNSS de Béjar-Pizarro et al. (2018): con rumbo, largo y profundidades fijos y ajuste de posición, buzamiento, rake y deslizamiento, el experimento b recupera un momento de 5.1 × 10²⁰ N·m y un rake de 120°, cerca de los valores publicados (4.9–5.4 × 10²⁰ N·m y 120–123°). `node tests/ajuste-pedernales.js` reproduce los tres experimentos de la sección 6 de la metodología.
+- El sismo de L'Aquila 2009: la falla publicada por Serpelloni et al. (2012), sin ajustar nada, explica 95 % de la varianza de las 28 estaciones GNSS de Biagi et al. (2011). El deslizamiento ajustado es 0.64 m con rake −105°; el publicado, 0.60 m y −105°.
 
 El caso a es una predicción directa y el c optimiza nueve parámetros. El botón de ajuste de la web solo estima dos componentes de cizalla por segmento con geometría y apertura fijas. Para el ejemplo inicial con vertical da 3,95 m, rake 118° y Mw 7,70.
 
