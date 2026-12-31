@@ -145,6 +145,21 @@ async function revisar(nombre, ancho, alto, movil) {
     // «Ajustado» deja de decirse cuando la persona cambia el deslizamiento a mano.
     const ajustado = await evaluar(`(async () => { Deforma.ejemplo(); for (let i = 0; i < 60 && !Deforma.estado().gnss; i++) await new Promise((x) => setTimeout(x, 100)); Deforma.ajustar(); const a = Deforma.estado().ajustado; const s = document.getElementById("f-slip"); s.value = 1.5; s.dispatchEvent(new Event("input", { bubbles: true })); return a + "," + Deforma.estado().ajustado; })()`);
     if (ajustado !== "true,false") fallos.push("un deslizamiento puesto a mano sigue saliendo como ajustado: " + ajustado);
+    // Una línea GNSS que no se puede leer se avisa también a quien usa lector de pantalla: el aviso tiene que
+    // existir en el árbol de accesibilidad antes de llenarse, y las cifras dicen cuántas líneas entraron.
+    const enArbol = async () => (await pedir("Accessibility.queryAXTree", { objectId: (await pedir("Runtime.evaluate", { expression: "document.getElementById('g-errores')" }, s)).result.objectId, role: "status" }, s)).nodes.some((x) => !x.ignored);
+    const escribir = (t) => evaluar(`(() => { const g = document.getElementById("g-texto"); g.value = ${JSON.stringify(t)}; g.dispatchEvent(new Event("input", { bubbles: true })); const vacio = document.getElementById("g-errores").textContent; g.dispatchEvent(new Event("change", { bubbles: true })); return [vacio, document.getElementById("g-errores").textContent, document.getElementById("g-cifras").textContent]; })()`);
+    const buenas = ["ABEC -78.628 -1.269 -24.46 12.79 7.42", "CHEC -77.814 -0.339 -24.14 2.89 2.59"];
+    await evaluar("Marco.config().abrirPanel('gnss'), 1"); await pausa(300);
+    await escribir(buenas.join("\n"));
+    if (!(await enArbol())) fallos.push("el aviso de líneas GNSS excluidas no existe para el lector de pantalla hasta que se llena");
+    if (await evaluar("document.getElementById('g-errores').offsetHeight")) fallos.push("el aviso GNSS vacío ocupa espacio");
+    const una = await escribir([buenas[0], "PRUEBA", buenas[1]].join("\n"));
+    if (una[0] || !/^Se excluyó la línea 2\./.test(una[1]) || !/Líneas usadas2 de 3/.test(una[2])) fallos.push("una línea GNSS dañada no se avisa bien: " + una.join(" | "));
+    const dos = await escribir(["X", buenas[0], "PRUEBA", buenas[1]].join("\n"));
+    if (!/^Se excluyeron las líneas 1, 3\./.test(dos[1]) || !/Líneas usadas2 de 4/.test(dos[2])) fallos.push("dos líneas GNSS dañadas no se avisan bien: " + dos.join(" | "));
+    const bien = await escribir(buenas.join("\n"));
+    if (bien[1] || /Líneas usadas/.test(bien[2])) fallos.push("sin líneas dañadas sigue el aviso GNSS: " + bien.join(" | "));
     await evaluar("localStorage.clear(), sessionStorage.clear(), 1");
   }
   oyentes.splice(oyentes.indexOf(oir), 1);

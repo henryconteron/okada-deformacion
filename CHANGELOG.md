@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## 2026-12-31
+
+- Si una línea GNSS no se puede leer, el aviso llega también a quien usa lector de pantalla, y las cifras dicen cuántas líneas se usaron. Los cálculos no cambian.
+
 ## 2026-12-30
 
 - Segundo sismo de validación: L'Aquila, 2009 (Mw 6.3). La falla publicada explica 95 % de lo que midieron 28 estaciones, sin ajustar nada. Los cálculos no cambian.

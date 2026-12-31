@@ -4,21 +4,21 @@
 var PREFIJO = "okada-deformacion-sw-";
 // «node tests/version.cjs --poner» escribe estas líneas. No se editan a mano.
 /* lista */
-var HUELLA = "896d9e67", VERSION = PREFIJO + "389d38e0", ARCHIVOS = [
+var HUELLA = "b13a80b1", VERSION = PREFIJO + "7c35c83a", ARCHIVOS = [
   "./",
   "index.html",
   "manifest.webmanifest",
-  "css/estilo.css?v=896d9e67",
-  "js/app.js?v=896d9e67",
-  "js/colores.js?v=896d9e67",
-  "js/fichas.js?v=896d9e67",
-  "js/geo.js?v=896d9e67",
-  "js/graficos.js?v=896d9e67",
-  "js/marco.js?v=896d9e67",
-  "js/metodologia.js?v=896d9e67",
-  "js/modelo.js?v=896d9e67",
-  "js/okada.js?v=896d9e67",
-  "js/sinconexion.js?v=896d9e67",
+  "css/estilo.css?v=b13a80b1",
+  "js/app.js?v=b13a80b1",
+  "js/colores.js?v=b13a80b1",
+  "js/fichas.js?v=b13a80b1",
+  "js/geo.js?v=b13a80b1",
+  "js/graficos.js?v=b13a80b1",
+  "js/marco.js?v=b13a80b1",
+  "js/metodologia.js?v=b13a80b1",
+  "js/modelo.js?v=b13a80b1",
+  "js/okada.js?v=b13a80b1",
+  "js/sinconexion.js?v=b13a80b1",
   "data/fallas_gem_ecuador.geojson",
   "data/pedernales_gnss_bejar2018.json",
   "img/icono-192.png",

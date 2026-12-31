@@ -749,7 +749,7 @@
     S.gnss = $("g-texto").value; S.gnssFuente = "";
     $("g-fuente").textContent = ""; $("g-inv").textContent = "";
     $("g-cifras").textContent = ""; $("g-tabla").textContent = ""; $("g-dispersion").textContent = "";
-    $("g-errores").hidden = true;
+    $("g-errores").textContent = "";
     guardar(); Marco.refrescar();
   }
   $("g-texto").addEventListener("input", editarGNSS);
@@ -767,10 +767,10 @@
   });
   $("g-comparar").addEventListener("click", function () { S.gnss = $("g-texto").value; guardar(); compararGNSS(false); });
   function observaciones() {
-    var lectura = MO.leerGNSS(S.gnss, S.gnssUnidad);
-    $("g-errores").hidden = !lectura.errores.length;
-    $("g-errores").textContent = lectura.errores.length ?
-      "Se excluyeron las líneas " + lectura.errores.join(", ") + ". Corrígelas antes de ajustar." : "";
+    var lectura = MO.leerGNSS(S.gnss, S.gnssUnidad), malas = lectura.errores;
+    var texto = !malas.length ? "" : malas.length === 1 ? "Se excluyó la línea " + malas[0] + ". Corrígela antes de ajustar." :
+      "Se excluyeron las líneas " + malas.join(", ") + ". Corrígelas antes de ajustar.";
+    if ($("g-errores").textContent !== texto) $("g-errores").textContent = texto;
     return lectura;
   }
   function compararGNSS(silencio) {
@@ -780,10 +780,11 @@
       if (!silencio) nota("No hay estaciones válidas en el texto.");
       pintarGNSS(); return;
     }
-    if (L0.errores.length && !silencio) nota("Se ignoraron las líneas " + L0.errores.join(", ") + ".");
+    if (L0.errores.length && !silencio) nota($("g-errores").textContent);
     var R = MO.comparar(fallasModelo(), L0.obs, S.nu);
     $("g-cifras").innerHTML =
       "<div class='cifra destacada'><span>Reducción de varianza</span><b>" + f(100 * R.vr, 0) + " <small>%</small></b></div>" +
+      (L0.errores.length ? "<div class='cifra'><span>Líneas usadas</span><b>" + L0.obs.length + " <small>de " + (L0.obs.length + L0.errores.length) + "</small></b></div>" : "") +
       "<div class='cifra'><span>RMS Este</span><b>" + f(R.rms[0] * 1000, 1) + " <small>mm</small></b></div>" +
       "<div class='cifra'><span>RMS Norte</span><b>" + f(R.rms[1] * 1000, 1) + " <small>mm</small></b></div>" +
       "<div class='cifra'><span>RMS Vertical</span><b>" + f(R.rms[2] * 1000, 1) + " <small>mm</small></b></div>";
@@ -838,7 +839,7 @@
     var L0 = observaciones();
     if (!L0.obs.length) { nota("Primero pega o carga observaciones."); return; }
     if (L0.errores.length) {
-      $("g-inv").textContent = "Corrige las líneas " + L0.errores.join(", ") + " antes de ajustar.";
+      $("g-inv").textContent = "Corrige " + (L0.errores.length === 1 ? "la línea " : "las líneas ") + L0.errores.join(", ") + " antes de ajustar.";
       return;
     }
     var r = MO.invertir(fallasModelo(), L0.obs, S.nu, $("g-vertical").checked);
